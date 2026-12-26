@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BrakeLine: Regents Crunch</title>
+<style>
+  :root {
+    --bg: #050811;
+    --panel: rgba(10, 16, 30, 0.88);
+    --border: rgba(56, 189, 248, 0.35);
+    --accent: #38bdf8;
+    --good: #22c55e;
+    --bad: #ef4444;
+    --warn: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  #gameCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+  }
+  #ui {
+    position: fixed; inset: 0; z-index: 10; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .interactive { pointer-events: auto; }
+  .hidden { display: none !important; }
+
+  /* HUD */
+  #hud {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; gap: 10px;
+    background: linear-gradient(to bottom, rgba(5,8,17,0.85), transparent);
+  }
+  .hud-pill {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    letter-spacing: 0.4px; white-space: nowrap;
+  }
+  .grip-dry { color: var(--good); border-color: rgba(34,197,94,0.5); }
+  .grip-ice { color: #67e8f9; border-color: rgba(103,232,249,0.7); box-shadow: 0 0 12px rgba(56,189,248,0.4); }
+
+  /* Overlays */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(4, 7, 15, 0.72); backdrop-filter: blur(6px);
+  }
+  .card {
+    width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 18px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    pointer-events: auto;
+  }
+  h1 {
+    margin: 0 0 4px; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #38bdf8, #f8fafc, #f43f5e);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .banner {
+    background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.6);
+    color: #fde68a; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    margin-bottom: 14px; text-align: center;
+  }
+
+  label { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin: 10px 0 6px; text-transform: uppercase; }
+  #codeInput {
+    width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(2,6,23,0.9); color: #fff; font-size: 24px; font-weight: 900;
+    text-align: center; letter-spacing: 8px; text-transform: uppercase; outline: none;
+  }
+  .pack-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .pack-btn {
+    padding: 12px 6px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.3);
+    background: rgba(15,23,42,0.8); color: var(--muted); font-weight: 800; font-size: 13px; cursor: pointer;
+  }
+  .pack-btn.active {
+    border-color: var(--accent); color: #fff; background: rgba(56,189,248,0.2);
+  }
+  .btn-primary {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d;
+    font-size: 18px; font-weight: 900; letter-spacing: 0.6px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(56,189,248,0.35);
+  }
+  .btn-secondary {
+    width: 100%; padding: 13px; border: 1px solid var(--border); border-radius: 12px;
+    background: rgba(15,23,42,0.9); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 8px;
+  }
+
+  /* Question UI */
+  #questionPanel {
+    width: 100%; max-width: 500px; margin: 0 auto;
+    background: rgba(7, 12, 24, 0.92); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .timer-track { height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  .timer-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.05s linear; }
+  .q-text { font-size: 15px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+  #svgBox {
+    width: 100%; height: 130px; display: flex; align-items: center; justify-content: center;
+    background: rgba(2,6,23,0.75); border-radius: 10px; border: 1px solid rgba(148,163,184,0.2); margin-bottom: 10px;
+  }
+  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ans-btn {
+    padding: 15px 10px; border-radius: 12px; border: 1px solid rgba(56,189,248,0.4);
+    background: rgba(15,23,42,0.95); color: #fff; font-size: 17px; font-weight: 900;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .ans-btn.correct { background: rgba(34,197,94,0.25); border-color: var(--good); color: #bbf7d0; }
+  .ans-btn.wrong { background: rgba(239,68,68,0.25); border-color: var(--bad); color: #fecaca; }
+
+  /* Brake Phase UI */
+  #brakeZone {
+    position: fixed; inset-x: 0; bottom: 0; padding: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 15;
+  }
+  #statusCallout {
+    background: rgba(5,8,17,0.86); border: 1px solid var(--border);
+    padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
+    text-align: center;
+  }
+  #brakeBtn {
+    width: min(92vw, 440px); height: 92px; border-radius: 20px;
+    border: 3px solid rgba(255,255,255,0.25); background: rgba(30,41,59,0.85);
+    color: #cbd5e1; font-size: 28px; font-weight: 900; letter-spacing: 2px;
+    cursor: pointer; touch-action: manipulation; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  }
+  #brakeBtn.armed {
+    background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff;
+    border-color: #fecaca; box-shadow: 0 0 36px rgba(239,68,68,0.8);
+    animation: pulse 0.4s infinite alternate;
+  }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+
+  /* Round result toast */
+  #roundToast {
+    margin: auto; width: min(92vw, 380px);
+    background: rgba(7, 12, 24, 0.94); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; text-align: center;
+  }
+  .big-stat { font-size: 32px; font-weight: 900; margin: 4px 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .mini-box {
+    background: rgba(15,23,42,0.85); border-radius: 10px; padding: 8px;
+    border: 1px solid rgba(148,163,184,0.2); font-size: 12px; color: var(--muted);
+  }
+  .mini-box b { display: block; color: #fff; font-size: 15px; margin-top: 2px; }
+  .mistake-item {
+    text-align: left; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35);
+    border-radius: 10px; padding: 10px; margin-top: 8px; font-size: 13px;
+  }
+  .mistake-item b { color: #fca5a5; }
+  .mistake-item .step { color: #bbf7d0; margin-top: 4px; font-family: monospace; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui">
+  <div id="hud">
+    <div class="hud-pill" id="hudRound">R1 / 5</div>
+    <div class="hud-pill" id="hudGrip">DRY • μ=0.85</div>
+    <div class="hud-pill" id="hudScore">0 PTS</div>
+  </div>
+
+  <!-- Question Phase -->
+  <div id="questionWrap" class="hidden interactive" style="padding: 0 12px 16px; margin-top: auto;">
+    <div id="questionPanel">
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="q-text" id="qText"></div>
+      <div id="svgBox"></div>
+      <div class="answers-grid" id="answersGrid"></div>
+    </div>
+  </div>
+
+  <!-- Round Summary -->
+  <div id="roundToast" class="hidden interactive">
+    <div id="rtLabel" style="font-size:13px; font-weight:800; color:var(--muted);">ROUND RESULT</div>
+    <div class="big-stat" id="rtMain">+0 PTS</div>
+    <div id="rtSub" style="font-size:14px; font-weight:700; margin-bottom:6px;"></div>
+    <div class="grid-2">
+      <div class="mini-box">Reaction Time<b id="rtMs">-</b></div>
+      <div class="mini-box">Reaction Dist<b id="rtReactD">-</b></div>
+      <div class="mini-box">Braking Dist<b id="rtBrakeD">-</b></div>
+      <div class="mini-box">Stop Margin<b id="rtMargin">-</b></div>
+    </div>
+    <button class="btn-primary" id="nextRoundBtn">NEXT ROUND</button>
+  </div>
+</div>
+
+<!-- Brake Controls -->
+<div id="brakeZone" class="hidden interactive">
+  <div id="statusCallout">WAIT FOR RED BARRIER...</div>
+  <button id="brakeBtn" type="button">HOLD / TAP BRAKE</button>
+</div>
+
+<!-- Title Overlay -->
+<div id="titleOverlay" class="overlay">
+  <div class="card">
+    <h1>BrakeLine: Regents Crunch</h1>
+    <div class="subtitle">5-round 3D night-rain braking &amp; formula duel. Same code = identical match.</div>
+    <div id="challengeBanner" class="banner hidden"></div>
+    <label for="codeInput">4-Letter Room Code</label>
+    <input id="codeInput" maxlength="4" placeholder="GEOM" autocomplete="off" spellcheck="false">
+    <label>Question Pack</label>
+    <div class="pack-row">
+      <button class="pack-btn active" data-pack="Mixed">Mixed</button>
+      <button class="pack-btn" data-pack="Geometry">Geometry</button>
+      <button class="pack-btn" data-pack="Circuits">Circuits</button>
+    </div>
+    <button class="btn-primary" id="playBtn">PLAY MATCH</button>
+  </div>
+</div>
+
+<!-- Results Overlay -->
+<div id="resultsOverlay" class="overlay hidden">
+  <div class="card" style="text-align:center;">
+    <div style="font-size:12px; color:var(--muted); font-weight:800; letter-spacing:1px;">MATCH COMPLETE • CODE <span id="resCode"></span></div>
+    <div class="big-stat" id="resScore" style="font-size:44px; color:var(--accent);">0</div>
+    <div id="resTargetMsg" style="font-size:13px; font-weight:700; margin-bottom:10px;"></div>
+    <div class="grid-2">
+      <div class="mini-box">Avg Reaction<b id="resAvgMs">-</b></div>
+      <div class="mini-box">Closest Stop<b id="resClosest">-</b></div>
+    </div>
+    <button class="btn-primary" id="copyBtn">COPY CHALLENGE LINK</button>
+    <button class="btn-secondary" id="reviewBtn">MISTAKE REVIEW (0)</button>
+    <div id="mistakeList" class="hidden"></div>
+    <button class="btn-secondary" id="playAgainBtn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // --- Deterministic PRNG (mulberry32) ---
+  function hashCode(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let s = '';
+    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  // --- Safe tap/click binder (prevents double-firing on mobile) ---
+  function bindTap(el, fn) {
+    let touched = false;
+    el.addEventListener('touchstart', (e) => {
+      touched = true;
+      e.preventDefault();
+      fn(e);
+      setTimeout(() => { touched = false; }, 350);
+    }, { passive: false });
+    el.addEventListener('click', (e) => {
+      if (touched) return;
+      fn(e);
+    });
+  }
+
+  // --- URL Challenge Params ---
+  const params = new URLSearchParams(window.location.search);
+  const urlCode = (params.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const urlBeat = params.get('beat') ? parseInt(params.get('beat'), 10) : null;
+
+  const codeInput = document.getElementById('codeInput');
+  const challengeBanner = document.getElementById('challengeBanner');
+  if (urlCode) codeInput.value = urlCode;
+  if (urlBeat !== null && !isNaN(urlBeat)) {
+    challengeBanner.textContent = `Target to beat: ${urlBeat} PTS`;
+    challengeBanner.classList.remove('hidden');
+  }
+
+  // --- Game State ---
+  let selectedPack = 'Mixed';
+  let roomCode = 'GEOM';
+  let roundsData = [];
+  let currentRound = 0;
+  let totalScore = 0;
+  let reactionTimes = [];
+  let closestStopCm = Infinity;
+  let mistakes = [];
+  let phase = 'title'; // title | question | wait | react | braking | result | done
+
+  // Physics state (1 unit = 1 meter)
+  let carZ = 0;
+  let barrierZ = -90;
+  let currentSpeed = 24;
+  let currentMu = 0.85;
+  let flashTime = 0;
+  let qTimer = null;
+  let qStart = 0;
+  let waitTimer = null;
+  let animStartZ = 0;
+  let animTargetZ = 0;
+  let animStartTime = 0;
+  let animDuration = 1200;
+  let activeResult = null;
+
+  // --- DOM refs ---
+  const hudRound = document.getElementById('hudRound');
+  const hudGrip = document.getElementById('hudGrip');
+  const hudScore = document.getElementById('hudScore');
+  const titleOverlay = document.getElementById('titleOverlay');
+  const resultsOverlay = document.getElementById('resultsOverlay');
+  const questionWrap = document.getElementById('questionWrap');
+  const timerFill = document.getElementById('timerFill');
+  const qText = document.getElementById('qText');
+  const svgBox = document.getElementById('svgBox');
+  const answersGrid = document.getElementById('answersGrid');
+  const brakeZone = document.getElementById('brakeZone');
+  const statusCallout = document.getElementById('statusCallout');
+  const brakeBtn = document.getElementById('brakeBtn');
+  const roundToast = document.getElementById('roundToast');
+
+  // --- Pack buttons ---
+  document.querySelectorAll('.pack-btn').forEach(btn => {
+    bindTap(btn, () => {
+      document.querySelectorAll('.pack-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedPack = btn.dataset.pack;
+    });
+  });
+
+  // --- Question Generator (Seeded) ---
+  function makeChoices(correct, unit, rng) {
+    const set = new Set([correct]);
+    const offsets = [2, -2, 3, -3, 4, 5, 10, -5, 6, 8];
+    while (set.size < 4) {
+      const off = offsets[Math.floor(rng() * offsets.length)];
+      const cand = Math.max(1, correct + off);
+      set.add(cand);
+    }
+    const arr = Array.from(set).map(v => ({ val: v, label: `${v}${unit}` }));
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildGeometryQ(rng) {
+    const type = Math.floor(rng() * 3);
+    if (type === 0) {
+      const a = 35 + Math.floor(rng() * 35);
+      const b = 40 + Math.floor(rng() * 40);
+      const ans = 180 - a - b;
+      return {
+        prompt: 'Find the missing angle x in the triangle:',
+        correctLabel: `${ans}°`,
+        choices: makeChoices(ans, '°', rng),
+        step: `x = 180° − (${a}° + ${b}°) = ${ans}°`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <polygon points="30,95 190,95 110,18" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
+          <text x="52" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${a}°</text>
+          <text x="148" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${b}°</text>
+          <text x="103" y="42" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
+        </svg>`
+      };
+    } else if (type === 1) {
+      const a = 30 + Math.floor(rng() * 110);
+      const ans = 180 - a;
+      return {
+        prompt: 'Supplementary angles on a straight line. Find x:',
+        correctLabel: `${ans}°`,
+        choices: makeChoices(ans, '°', rng),
+        step: `x = 180° − ${a}° = ${ans}°`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <line x1="20" y1="85" x2="200" y2="85" stroke="#38bdf8" stroke-width="3"/>
+          <line x1="110" y1="85" x2="155" y2="22" stroke="#f59e0b" stroke-width="3"/>
+          <text x="72" y="74" fill="#f8fafc" font-size="15" font-weight="bold">${a}°</text>
+          <text x="132" y="74" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
+        </svg>`
+      };
+    } else {
+      const triples = [[3,4,5],[6,8,10],[5,12,13],[9,12,15],[8,15,17]];
+      const [a, b, c] = triples[Math.floor(rng() * triples.length)];
+      return {
+        prompt: 'Right triangle: find hypotenuse c:',
+        correctLabel: `${c}`,
+        choices: makeChoices(c, '', rng),
+        step: `c = √(${a}² + ${b}²) = √${a*a + b*b} = ${c}`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <polygon points="45,92 175,92 45,22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
+          <rect x="45" y="80" width="12" height="12" fill="none" stroke="#f8fafc" stroke-width="2"/>
+          <text x="24" y="62" fill="#f8fafc" font-size="14" font-weight="bold">${a}</text>
+          <text x="106" y="106" fill="#f8fafc" font-size="14" font-weight="bold">${b}</text>
+          <text x="118" y="50" fill="#f59e0b" font-size="16" font-weight="bold">c = ?</text>
+        </svg>`
+      };
+    }
+  }
+
+  function buildCircuitQ(rng) {
+    const mode = Math.floor(rng() * 3);
+    const I = 2 + Math.floor(rng() * 5);
+    const R = 3 + Math.floor(rng() * 8);
+    const V = I * R;
+    const circuitSvg = (vLbl, iLbl, rLbl) => `<svg viewBox="0 0 220 110" width="210" height="105">
+      <rect x="40" y="20" width="140" height="70" fill="none" stroke="#38bdf8" stroke-width="3" rx="6"/>
+      <rect x="16" y="42" width="48" height="26" fill="#050811" stroke="#22c55e" stroke-width="2" rx="4"/>
+      <text x="40" y="59" text-anchor="middle" fill="#bbf7d0" font-size="12" font-weight="bold">${vLbl}</text>
+      <rect x="82" y="8" width="56" height="24" fill="#050811" stroke="#f59e0b" stroke-width="2" rx="4"/>
+      <text x="110" y="24" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="bold">${rLbl}</text>
+      <text x="110" y="80" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="bold">I = ${iLbl}</text>
+    </svg>`;
+
+    if (mode === 0) {
+      return {
+        prompt: "Ohm's Law (V = I × R). Find Voltage V:",
+        correctLabel: `${V}V`,
+        choices: makeChoices(V, 'V', rng),
+        step: `V = I × R = ${I}A × ${R}Ω = ${V}V`,
+        svg: circuitSvg('V = ?', `${I}A`, `${R}Ω`)
+      };
+    } else if (mode === 1) {
+      return {
+        prompt: "Ohm's Law (I = V / R). Find Current I:",
+        correctLabel: `${I}A`,
+        choices: makeChoices(I, 'A', rng),
+        step: `I = V / R = ${V}V / ${R}Ω = ${I}A`,
+        svg: circuitSvg(`${V}V`, '?', `${R}Ω`)
+      };
+    } else {
+      return {
+        prompt: "Ohm's Law (R = V / I). Find Resistance R:",
+        correctLabel: `${R}Ω`,
+        choices: makeChoices(R, 'Ω', rng),
+        step: `R = V / I = ${V}V / ${I}A = ${R}Ω`,
+        svg: circuitSvg(`${V}V`, `${I}A`, 'R = ?')
+      };
+    }
+  }
+
+  function generateMatch(code, pack) {
+    const rng = mulberry32(hashCode(`${code}:${pack}`));
+    const arr = [];
+    for (let i = 0; i < 5; i++) {
+      let useGeo = pack === 'Geometry' ? true : pack === 'Circuits' ? false : (i % 2 === 0);
+      if (pack === 'Mixed' && rng() > 0.65) useGeo = !useGeo;
+      const q = useGeo ? buildGeometryQ(rng) : buildCircuitQ(rng);
+      const speed = 18 + Math.floor(rng() * 11); // 18-28 m/s
+      const delayMs = 600 + Math.floor(rng() * 1200); // 0.6s - 1.8s
+      const dist = 52 + Math.floor(rng() * 28); // barrier distance tuned so dry stops safely
+      arr.push({ q, speed, delayMs, dist });
+    }
+    return arr;
+  }
+
+  // --- Three.js Scene (Fault-tolerant initialization) ---
+  let scene, camera, renderer, 
