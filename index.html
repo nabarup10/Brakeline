@@ -79,7 +79,8 @@
   .pack-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
   .pack-btn {
     padding: 12px 6px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.3);
-    background: rgba(15,23,42,0.8); color: var(--muted); font-weight: 800; font-size: 13px; cursor: pointer;
+    background: rgba(15,23,42,0.8); color: var(--muted); font-weight: 800; font-size: 13px;
+    cursor: pointer; touch-action: manipulation;
   }
   .pack-btn.active {
     border-color: var(--accent); color: #fff; background: rgba(56,189,248,0.2);
@@ -88,11 +89,13 @@
     width: 100%; padding: 16px; border: none; border-radius: 14px;
     background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d;
     font-size: 18px; font-weight: 900; letter-spacing: 0.6px; cursor: pointer;
+    touch-action: manipulation;
     box-shadow: 0 8px 24px rgba(56,189,248,0.35);
   }
   .btn-secondary {
     width: 100%; padding: 13px; border: 1px solid var(--border); border-radius: 12px;
-    background: rgba(15,23,42,0.9); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 8px;
+    background: rgba(15,23,42,0.9); color: #fff; font-size: 14px; font-weight: 800;
+    cursor: pointer; touch-action: manipulation; margin-top: 8px;
   }
 
   /* Question UI */
@@ -192,7 +195,7 @@
       <div class="mini-box">Braking Dist<b id="rtBrakeD">-</b></div>
       <div class="mini-box">Stop Margin<b id="rtMargin">-</b></div>
     </div>
-    <button class="btn-primary" id="nextRoundBtn">NEXT ROUND</button>
+    <button class="btn-primary" id="nextRoundBtn" type="button">NEXT ROUND</button>
   </div>
 </div>
 
@@ -212,11 +215,11 @@
     <input id="codeInput" maxlength="4" placeholder="GEOM" autocomplete="off" spellcheck="false">
     <label>Question Pack</label>
     <div class="pack-row">
-      <button class="pack-btn active" data-pack="Mixed">Mixed</button>
-      <button class="pack-btn" data-pack="Geometry">Geometry</button>
-      <button class="pack-btn" data-pack="Circuits">Circuits</button>
+      <button class="pack-btn active" type="button" data-pack="Mixed">Mixed</button>
+      <button class="pack-btn" type="button" data-pack="Geometry">Geometry</button>
+      <button class="pack-btn" type="button" data-pack="Circuits">Circuits</button>
     </div>
-    <button class="btn-primary" id="playBtn">PLAY MATCH</button>
+    <button class="btn-primary" id="playBtn" type="button">PLAY MATCH</button>
   </div>
 </div>
 
@@ -224,6 +227,246 @@
 <div id="resultsOverlay" class="overlay hidden">
   <div class="card" style="text-align:center;">
     <div style="font-size:12px; color:var(--muted); font-weight:800; letter-spacing:1px;">MATCH COMPLETE • CODE <span id="resCode"></span></div>
+    <div class="big-stat" id="resScore" style="font-size:44px; color:var(--accent);">0</div>
+    <div id="resTargetMsg" style="font-size:13px; font-weight:700; margin-bottom:10px;"></div>
+    <div class="grid-2">
+      <div class="mini-box">Avg Reaction<b id="resAvgMs">-</b></div>
+      <div class="mini-box">Closest Stop<b id="resClosest">-</b></div>
+    </div>
+    <button class="btn-primary" id="copyBtn" type="button">COPY CHALLENGE LINK</button>
+    <button class="btn-secondary" id="reviewBtn" type="button">MISTAKE REVIEW (0)</button>
+    <div id="mistakeList" class="hidden"></div>
+    <button class="btn-secondary" id="playAgainBtn" type="button">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // --- Deterministic PRNG (mulberry32) ---
+  function hashCode(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let s = '';
+    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  // --- URL Challenge Params ---
+  const params = new URLSearchParams(window.location.search);
+  const urlCode = (params.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const urlBeat = params.get('beat') ? parseInt(params.get('beat'), 10) : null;
+
+  const codeInput = document.getElementById('codeInput');
+  const challengeBanner = document.getElementById('challengeBanner');
+  if (urlCode) codeInput.value = urlCode;
+  if (urlBeat !== null && !isNaN(urlBeat)) {
+    challengeBanner.textContent = `Target to beat: ${urlBeat} PTS`;
+    challengeBanner.classList.remove('hidden');
+  }
+
+  // --- Game State ---
+  let selectedPack = 'Mixed';
+  let roomCode = 'GEOM';
+  let roundsData = [];
+  let currentRound = 0;
+  let totalScore = 0;
+  let reactionTimes = [];
+  let closestStopCm = Infinity;
+  let mistakes = [];
+  let phase = 'title'; // title | question | wait | react | braking | result | done
+
+  // Physics state (1 unit = 1 meter)
+  let carZ = 0;
+  let barrierZ = -90;
+  let currentSpeed = 24;
+  let currentMu = 0.85;
+  let flashTime = 0;
+  let qTimer = null;
+  let qStart = 0;
+  let waitTimer = null;
+  let animStartZ = 0;
+  let animTargetZ = 0;
+  let animStartTime = 0;
+  let animDuration = 1200;
+  let activeResult = null;
+
+  // --- DOM refs ---
+  const hudRound = document.getElementById('hudRound');
+  const hudGrip = document.getElementById('hudGrip');
+  const hudScore = document.getElementById('hudScore');
+  const titleOverlay = document.getElementById('titleOverlay');
+  const resultsOverlay = document.getElementById('resultsOverlay');
+  const questionWrap = document.getElementById('questionWrap');
+  const timerFill = document.getElementById('timerFill');
+  const qText = document.getElementById('qText');
+  const svgBox = document.getElementById('svgBox');
+  const answersGrid = document.getElementById('answersGrid');
+  const brakeZone = document.getElementById('brakeZone');
+  const statusCallout = document.getElementById('statusCallout');
+  const brakeBtn = document.getElementById('brakeBtn');
+  const roundToast = document.getElementById('roundToast');
+
+  // --- Pack buttons ---
+  document.querySelectorAll('.pack-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pack-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedPack = btn.dataset.pack;
+    });
+  });
+
+  // --- Question Generator (Seeded) ---
+  function makeChoices(correct, unit, rng) {
+    const set = new Set([correct]);
+    const offsets = [2, -2, 3, -3, 4, 5, 10, -5, 6, 8];
+    while (set.size < 4) {
+      const off = offsets[Math.floor(rng() * offsets.length)];
+      const cand = Math.max(1, correct + off);
+      set.add(cand);
+    }
+    const arr = Array.from(set).map(v => ({ val: v, label: `${v}${unit}` }));
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildGeometryQ(rng) {
+    const type = Math.floor(rng() * 3);
+    if (type === 0) {
+      const a = 35 + Math.floor(rng() * 35);
+      const b = 40 + Math.floor(rng() * 40);
+      const ans = 180 - a - b;
+      return {
+        prompt: 'Find the missing angle x in the triangle:',
+        correctLabel: `${ans}°`,
+        choices: makeChoices(ans, '°', rng),
+        step: `x = 180° − (${a}° + ${b}°) = ${ans}°`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <polygon points="30,95 190,95 110,18" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
+          <text x="52" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${a}°</text>
+          <text x="148" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${b}°</text>
+          <text x="103" y="42" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
+        </svg>`
+      };
+    } else if (type === 1) {
+      const a = 30 + Math.floor(rng() * 110);
+      const ans = 180 - a;
+      return {
+        prompt: 'Supplementary angles on a straight line. Find x:',
+        correctLabel: `${ans}°`,
+        choices: makeChoices(ans, '°', rng),
+        step: `x = 180° − ${a}° = ${ans}°`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <line x1="20" y1="85" x2="200" y2="85" stroke="#38bdf8" stroke-width="3"/>
+          <line x1="110" y1="85" x2="155" y2="22" stroke="#f59e0b" stroke-width="3"/>
+          <text x="72" y="74" fill="#f8fafc" font-size="15" font-weight="bold">${a}°</text>
+          <text x="132" y="74" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
+        </svg>`
+      };
+    } else {
+      const triples = [[3,4,5],[6,8,10],[5,12,13],[9,12,15],[8,15,17]];
+      const [a, b, c] = triples[Math.floor(rng() * triples.length)];
+      return {
+        prompt: 'Right triangle: find hypotenuse c:',
+        correctLabel: `${c}`,
+        choices: makeChoices(c, '', rng),
+        step: `c = √(${a}² + ${b}²) = √${a*a + b*b} = ${c}`,
+        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
+          <polygon points="45,92 175,92 45,22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
+          <rect x="45" y="80" width="12" height="12" fill="none" stroke="#f8fafc" stroke-width="2"/>
+          <text x="24" y="62" fill="#f8fafc" font-size="14" font-weight="bold">${a}</text>
+          <text x="106" y="106" fill="#f8fafc" font-size="14" font-weight="bold">${b}</text>
+          <text x="118" y="50" fill="#f59e0b" font-size="16" font-weight="bold">c = ?</text>
+        </svg>`
+      };
+    }
+  }
+
+  function buildCircuitQ(rng) {
+    const mode = Math.floor(rng() * 3);
+    const I = 2 + Math.floor(rng() * 5);
+    const R = 3 + Math.floor(rng() * 8);
+    const V = I * R;
+    const circuitSvg = (vLbl, iLbl, rLbl) => `<svg viewBox="0 0 220 110" width="210" height="105">
+      <rect x="40" y="20" width="140" height="70" fill="none" stroke="#38bdf8" stroke-width="3" rx="6"/>
+      <rect x="16" y="42" width="48" height="26" fill="#050811" stroke="#22c55e" stroke-width="2" rx="4"/>
+      <text x="40" y="59" text-anchor="middle" fill="#bbf7d0" font-size="12" font-weight="bold">${vLbl}</text>
+      <rect x="82" y="8" width="56" height="24" fill="#050811" stroke="#f59e0b" stroke-width="2" rx="4"/>
+      <text x="110" y="24" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="bold">${rLbl}</text>
+      <text x="110" y="80" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="bold">I = ${iLbl}</text>
+    </svg>`;
+
+    if (mode === 0) {
+      return {
+        prompt: "Ohm's Law (V = I × R). Find Voltage V:",
+        correctLabel: `${V}V`,
+        choices: makeChoices(V, 'V', rng),
+        step: `V = I × R = ${I}A × ${R}Ω = ${V}V`,
+        svg: circuitSvg('V = ?', `${I}A`, `${R}Ω`)
+      };
+    } else if (mode === 1) {
+      return {
+        prompt: "Ohm's Law (I = V / R). Find Current I:",
+        correctLabel: `${I}A`,
+        choices: makeChoices(I, 'A', rng),
+        step: `I = V / R = ${V}V / ${R}Ω = ${I}A`,
+        svg: circuitSvg(`${V}V`, '?', `${R}Ω`)
+      };
+    } else {
+      return {
+        prompt: "Ohm's Law (R = V / I). Find Resistance R:",
+        correctLabel: `${R}Ω`,
+        choices: makeChoices(R, 'Ω', rng),
+        step: `R = V / I = ${V}V / ${I}A = ${R}Ω`,
+        svg: circuitSvg(`${V}V`, `${I}A`, 'R = ?')
+      };
+    }
+  }
+
+  function generateMatch(code, pack) {
+    const rng = mulberry32(hashCode(`${code}:${pack}`));
+    const arr = [];
+    for (let i = 0; i < 5; i++) {
+      let useGeo = pack === 'Geometry' ? true : pack === 'Circuits' ? false : (i % 2 === 0);
+      if (pack === 'Mixed' && rng() > 0.65) useGeo = !useGeo;
+      const q = useGeo ? buildGeometryQ(rng) : buildCircuitQ(rng);
+      const speed = 18 + Math.floor(rng() * 11);
+      const delayMs = 600 + Math.floor(rng() * 1200);
+      const dist = 52 + Math.floor(rng() * 28);
+      arr.push({ q, speed, delayMs, dist });
+    }
+    return arr;
+  }
+
+  // --- Three.js Scene ---
+  let scene, camera, renderer, carGroup, brakeLightMat, barrierMat, rainGeo, rainPoints;
+  let threeReady = false;
+
+  function initThree() {
+    if (typeof THREE === 'undefined') return false;
+    try {
+      const canvas = document.getElementById('gameCanvas');
+      renderer = new THREE.WebGLRenderer({ canvas, antiode"></span></div>
     <div class="big-stat" id="resScore" style="font-size:44px; color:var(--accent);">0</div>
     <div id="resTargetMsg" style="font-size:13px; font-weight:700; margin-bottom:10px;"></div>
     <div class="grid-2">
