@@ -1,1012 +1,313 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BrakeLine — Regents Crunch</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrakeLine Regents</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>window.pdfjsLib && (pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js")</script>
 <style>
-  :root {
-    --bg: #050811;
-    --panel: rgba(12, 20, 38, 0.92);
-    --border: rgba(148, 163, 184, 0.2);
-    --border-hi: rgba(56, 189, 248, 0.55);
-    --accent: #38bdf8;
-    --accent-2: #6366f1;
-    --good: #22c55e;
-    --bad: #ef4444;
-    --warn: #f59e0b;
-    --text: #f8fafc;
-    --muted: #94a3b8;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; min-height: 100%;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    overflow-x: hidden;
-  }
-  body.locked { overflow: hidden; height: 100dvh; }
-  .hidden { display: none !important; }
-  button, input, textarea, select { font-family: inherit; }
-  button { cursor: pointer; touch-action: manipulation; }
-
-  #roadCanvas {
-    position: fixed; inset: 0; width: 100%; height: 100%;
-    z-index: 0; pointer-events: none; display: block;
-  }
-
-  #app {
-    position: relative; z-index: 10; min-height: 100dvh;
-    display: flex; flex-direction: column;
-    background:
-      radial-gradient(circle at 15% 10%, rgba(56,189,248,0.14), transparent 42%),
-      radial-gradient(circle at 85% 15%, rgba(99,102,241,0.14), transparent 42%),
-      linear-gradient(180deg, rgba(5,8,17,0.88), rgba(5,8,17,0.78) 55%, rgba(5,8,17,0.96));
-  }
-
-  .nav {
-    position: sticky; top: 0; z-index: 40;
-    backdrop-filter: blur(12px);
-    background: rgba(5,8,17,0.86);
-    border-bottom: 1px solid var(--border);
-  }
-  .nav-in {
-    max-width: 1160px; margin: 0 auto; padding: 12px 18px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; }
-  .brand-badge {
-    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101d; font-weight: 900;
-  }
-  .brand span { color: var(--accent); font-weight: 700; }
-  .nav-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill-input {
-    display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
-    background: rgba(15,23,42,0.95); border: 1px solid var(--border); font-size: 12px; color: var(--muted); font-weight: 700;
-  }
-  .pill-input input {
-    width: 68px; border: none; background: transparent; color: #fff; font-weight: 900;
-    letter-spacing: 1.5px; text-transform: uppercase; outline: none;
-  }
-  .pill-input input.name-in { width: 110px; letter-spacing: 0; text-transform: none; }
-  .btn {
-    border: 1px solid var(--border); background: rgba(15,23,42,0.95); color: #fff;
-    padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 800;
-  }
-  .btn:hover { border-color: var(--border-hi); }
-  .btn.primary { background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d; border: none; }
-  .btn.active { border-color: var(--accent); background: rgba(56,189,248,0.18); color: #e0f2fe; }
-
-  .wrap { max-width: 1160px; width: 100%; margin: 0 auto; padding: 24px 18px 56px; flex: 1; }
-
-  .hero { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 22px; align-items: center; margin-bottom: 24px; }
-  @media (max-width: 840px) { .hero { grid-template-columns: 1fr; } }
-  .hero h1 { margin: 8px 0 10px; font-size: clamp(30px, 4.8vw, 48px); line-height: 1.06; font-weight: 900; }
-  .grad { background: linear-gradient(90deg, #38bdf8, #a5b4fc, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .hero p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
-  .mode-switch { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-
-  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
-  .kpi b { display: block; font-size: 20px; font-weight: 900; }
-  .kpi span { font-size: 12px; color: var(--muted); }
-
-  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  @media (max-width: 960px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 540px) { .grid-4 { grid-template-columns: 1fr; } }
-
-  .subj-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-    padding: 18px; text-align: left; color: #fff; display: flex; flex-direction: column; gap: 10px;
-  }
-  .subj-card:hover, .subj-card.selected { border-color: var(--border-hi); transform: translateY(-2px); }
-  .subj-card h3 { margin: 0; font-size: 18px; font-weight: 900; }
-  .subj-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
-  .subj-foot { font-size: 12px; color: #7dd3fc; font-weight: 800; margin-top: auto; }
-
-  .drawer {
-    margin-top: 16px; background: rgba(10,18,36,0.96); border: 1px solid var(--border-hi);
-    border-radius: 18px; padding: 18px;
-  }
-  .drawer-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .topic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-  .topic-btn {
-    background: rgba(15,23,42,0.96); border: 1px solid var(--border); border-radius: 14px;
-    padding: 14px; text-align: left; color: #fff;
-  }
-  .topic-btn:hover { border-color: var(--accent); background: rgba(56,189,248,0.14); }
-  .topic-btn b { display: block; font-size: 15px; margin-bottom: 3px; }
-  .topic-btn span { font-size: 12px; color: var(--muted); }
-
-  .panel-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 24px; }
-  @media (max-width: 860px) { .panel-grid { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px;
-  }
-  .card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 900; }
-  .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
-
-  textarea.pack-area {
-    width: 100%; min-height: 112px; border-radius: 12px; padding: 10px;
-    background: rgba(2,6,23,0.85); border: 1px solid var(--border); color: #e2e8f0;
-    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 8px;
-  }
-  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
-
-  .lb-row {
-    display: grid; grid-template-columns: 36px 1fr auto auto; gap: 8px; align-items: center;
-    padding: 9px 10px; border-radius: 10px; background: rgba(2,6,23,0.65);
-    border: 1px solid rgba(148,163,184,0.12); margin-top: 7px; font-size: 13px;
-  }
-  .lb-pts { font-weight: 900; color: var(--accent); }
-  .lb-rt { font-size: 11px; color: var(--muted); }
-
-  /* Game Overlay */
-  #gameOverlay {
-    position: fixed; inset: 0; z-index: 60;
-    display: flex; flex-direction: column; justify-content: space-between;
-    pointer-events: none;
-  }
-  .hud {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    padding: 12px 16px; background: linear-gradient(to bottom, rgba(5,8,17,0.94), transparent);
-    pointer-events: auto;
-  }
-  .hud-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .hud-pill {
-    background: rgba(12,20,38,0.94); border: 1px solid var(--border);
-    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
-  }
-
-  .q-box {
-    width: min(94vw, 620px); margin: auto; pointer-events: auto;
-    background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi);
-    border-radius: 20px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.75);
-  }
-  .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-bottom: 12px; }
-  .bar > div { height: 100%; width: 100%; background: var(--accent); }
-  .q-title { font-size: 18px; font-weight: 800; line-height: 1.4; margin: 8px 0 14px; }
-  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
-  .opt-btn {
-    padding: 13px; border-radius: 12px; border: 1px solid var(--border);
-    background: rgba(15,23,42,0.98); color: #fff; font-size: 14px; font-weight: 700; text-align: left;
-  }
-  .opt-btn.ok { border-color: var(--good); background: rgba(34,197,94,0.22); }
-  .opt-btn.no { border-color: var(--bad); background: rgba(239,68,68,0.22); }
-
-  .brake-wrap {
-    position: fixed; inset-x: 0; bottom: 0; padding: 18px 16px 28px;
-    display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto;
-  }
-  .callout {
-    background: rgba(5,8,17,0.94); border: 1px solid var(--border-hi);
-    padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 900;
-  }
-  #brakeBtn {
-    width: min(92vw, 440px); height: 92px; border-radius: 22px;
-    border: 2px solid rgba(255,255,255,0.28); background: rgba(30,41,59,0.95);
-    color: #cbd5e1; font-size: 26px; font-weight: 900; letter-spacing: 2px;
-  }
-  #brakeBtn.armed {
-    background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff;
-    border-color: #fecaca; box-shadow: 0 0 38px rgba(239,68,68,0.9);
-  }
-
-  .modal {
-    width: min(92vw, 500px); margin: auto; pointer-events: auto;
-    background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi);
-    border-radius: 20px; padding: 22px; text-align: center; max-height: 88dvh; overflow-y: auto;
-  }
-  .big { font-size: 38px; font-weight: 900; margin: 6px 0; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-  .stat { background: rgba(15,23,42,0.92); border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 11px; color: var(--muted); }
-  .stat b { display: block; color: #fff; font-size: 15px; margin-top: 3px; }
-  .review-item { text-align: left; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: 12px; padding: 10px; margin-top: 8px; font-size: 13px; }
+:root{color-scheme:dark;--road:#1d2025;--lane:#2a2f37;--ink:#f7f7f2;--sign:#ffd23f;--red:#e5233d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--road);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif}
+header,h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;font-style:italic;line-height:1.05}
+header{font-size:28px;padding:14px 16px;color:var(--sign)}
+header::after{content:"";display:block;height:8px;margin-top:10px;background:repeating-linear-gradient(45deg,var(--sign) 0 14px,#000 14px 28px)}
+h1{font-size:42px;margin:8px 0}h2{font-size:30px;margin:8px 0}
+main{max-width:640px;margin:auto;padding:8px 16px 40px}
+button,input,select,textarea{font:inherit;width:100%;padding:14px;margin:6px 0;border-radius:8px;border:2px solid #444b57;background:var(--lane);color:var(--ink);text-align:left}
+button{font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--sign)}
+.go{background:var(--sign);border-color:var(--sign);color:#000;text-align:center}
+.fig{background:#fff;border-radius:6px;padding:8px;margin:8px 0}.fig img{display:block;max-width:100%;margin:auto}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:2px dashed #444b57}
+.mid{text-align:center}
+#brake{width:230px;height:230px;border-radius:50%;display:block;margin:24px auto;text-align:center;font-size:36px;border:12px solid #000;touch-action:manipulation}
+#brake.hot{background:var(--red);box-shadow:0 0 70px var(--red)}
+fieldset{border:2px solid #444b57;border-radius:8px;margin:12px 0;min-width:0}.ch{display:flex;gap:8px;align-items:center}.ch [type=radio]{width:24px;height:24px;flex:none}.warn{color:var(--sign)}
 </style>
 </head>
 <body>
-<canvas id="roadCanvas"></canvas>
-
-<div id="app">
-  <header class="nav">
-    <div class="nav-in">
-      <div class="brand">
-        <div class="brand-badge">B</div>
-        <div>BrakeLine <span>Regents</span></div>
-      </div>
-      <div class="nav-controls">
-        <div class="pill-input">PLAYER <input id="playerName" class="name-in" maxlength="18" placeholder="Student"></div>
-        <div class="pill-input">ROOM <input id="roomCode" maxlength="6" placeholder="RGTS"></div>
-        <button class="btn" type="button" data-action="copy-room-link">Copy Room Link</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="wrap" id="homeView">
-    <section class="hero">
-      <div>
-        <div class="hud-pill" style="display:inline-block; color:#7dd3fc;">NY Regents Crunch • Solo &amp; Teacher Host</div>
-        <h1>Know the <span class="grad">Regents</span>. Win the brake bonus.</h1>
-        <p>Answer right for <b>+100 base points</b> and unlock <b>one</b> reaction-time brake test. Wrong answer = 0 points and no reaction test. Jump the gun = +0 extra (no deduction). Late = minimum floor bonus.</p>
-        <div class="mode-switch">
-          <button class="btn active" type="button" data-mode="solo">Solo Mode</button>
-          <button class="btn" type="button" data-mode="teacher">Teacher Host Mode</button>
-          <button class="btn" type="button" data-action="jump-lb">Leaderboards</button>
-        </div>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><b>11</b><span>Regents Tracks</span></div>
-        <div class="kpi"><b>+100</b><span>Right Answer Base</span></div>
-        <div class="kpi"><b>0–150</b><span>Reaction Bonus</span></div>
-        <div class="kpi"><b>0</b><span>Accounts Needed</span></div>
-      </div>
-    </section>
-
-    <section id="soloSection">
-      <div class="grid-4" id="subjectGrid">
-        <button class="subj-card" type="button" data-subject="Math">
-          <h3>Math</h3>
-          <p>Algebra 1, Geometry, and Algebra 2 tracks.</p>
-          <div class="subj-foot">Pick Track →</div>
-        </button>
-        <button class="subj-card" type="button" data-subject="Science">
-          <h3>Science</h3>
-          <p>Physics, Chemistry, and Biology tracks.</p>
-          <div class="subj-foot">Pick Track →</div>
-        </button>
-        <button class="subj-card" type="button" data-subject="Social Studies">
-          <h3>Social Studies</h3>
-          <p>Global History, U.S. History, Economics, and Government.</p>
-          <div class="subj-foot">Pick Track →</div>
-        </button>
-        <button class="subj-card" type="button" data-subject="English">
-          <h3>English (ELA)</h3>
-          <p>Rhetoric, tone, claims, and grammar—launches immediately.</p>
-          <div class="subj-foot">Start ELA ▶</div>
-        </button>
-      </div>
-
-      <section class="drawer hidden" id="topicDrawer">
-        <div class="drawer-top">
-          <strong id="drawerTitle">Select Track</strong>
-          <button class="btn" type="button" data-action="close-drawer">Close</button>
-        </div>
-        <div class="topic-grid" id="topicGrid"></div>
-      </section>
-    </section>
-
-    <section class="card hidden" id="teacherSection" style="margin-top:16px;">
-      <h3>Teacher Host Mode (No Account Needed)</h3>
-      <p class="muted">Choose whether students use the built-in Regents bank, upload/paste custom questions (JSON array or CSV: <code>question|correct|d1|d2|d3|explanation</code>), and launch a hosted room.</p>
-      <div class="row-actions">
-        <label class="btn"><input type="file" id="packFile" accept=".json,.csv,.txt" style="display:none;">Upload JSON / CSV</label>
-        <select id="hostTrack" class="btn">
-          <option value="algebra1">Math — Algebra 1</option>
-          <option value="geometry">Math — Geometry</option>
-          <option value="algebra2">Math — Algebra 2</option>
-          <option value="physics">Science — Physics</option>
-          <option value="chemistry">Science — Chemistry</option>
-          <option value="biology">Science — Biology</option>
-          <option value="global">Social Studies — Global History</option>
-          <option value="us">Social Studies — U.S. History</option>
-          <option value="economics">Social Studies — Economics</option>
-          <option value="government">Social Studies — Government</option>
-          <option value="ela">English — ELA</option>
-        </select>
-        <label class="pill-input"><input type="checkbox" id="useBuiltIn" checked> Include Built-In Regents Bank</label>
-        <button class="btn primary" type="button" data-action="start-host">Host Match Now</button>
-      </div>
-      <textarea class="pack-area" id="customPackInput" placeholder='Optional custom questions (JSON or pipe CSV):
-[{"q":"Solve 2x=10","a":"5","d":["2","10","20"],"s":"x=5"}]
-or
-What is the capital of NY?|Albany|NYC|Buffalo|Rochester|State capital'></textarea>
-      <div id="hostStatus" class="muted" style="margin-top:8px;"></div>
-    </section>
-
-    <section class="panel-grid" id="lbSection">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h3>Room Leaderboard (<span id="lbRoomLabel">RGTS</span>)</h3>
-          <div class="row-actions" style="margin:0;">
-            <button class="btn" type="button" data-action="export-lb">Export JSON</button>
-            <label class="btn"><input type="file" id="importLbFile" accept=".json" style="display:none;">Import</label>
-            <button class="btn" type="button" data-action="clear-lb">Reset Room</button>
-          </div>
-        </div>
-        <div id="lbList"></div>
-      </div>
-      <div class="card">
-        <h3>Scoring &amp; Anti-Cheat Rules</h3>
-        <p class="muted"><b>1. Knowledge gate:</b> Wrong answers give <b>0 pts</b> and skip the reaction test.</p>
-        <p class="muted"><b>2. One chance:</b> Tap <b>BRAKE NOW!</b> once per round when the barrier turns red.</p>
-        <p class="muted"><b>3. Greedy tap protection:</b> Tapping before the flash gives <b>+0 extra</b> (no point deduction).</p>
-        <p class="muted"><b>4. Reaction bonus:</b> Fast reactions earn up to <b>+150</b>; late reactions keep a <b>+15 floor</b>.</p>
-      </div>
-    </section>
-  </main>
-</div>
-
-<div id="gameOverlay" class="hidden">
-  <div class="hud">
-    <div class="hud-group">
-      <button class="btn" type="button" data-action="exit-game">← Exit</button>
-      <div class="hud-pill" id="hudTrack">Track</div>
-      <div class="hud-pill" id="hudRound">R1 / 5</div>
-      <div class="hud-pill" id="hudScore">0 PTS</div>
-    </div>
-    <div class="hud-pill" id="hudMode">SOLO</div>
-  </div>
-
-  <div class="q-box hidden" id="qBox">
-    <div class="bar"><div id="qTimerBar"></div></div>
-    <div style="font-size:11px; font-weight:800; color:#7dd3fc;" id="qMeta">QUESTION 1 OF 5</div>
-    <div class="q-title" id="qText"></div>
-    <div class="opts" id="qOpts"></div>
-  </div>
-
-  <div class="brake-wrap hidden" id="brakeWrap">
-    <div class="callout" id="brakeCallout">WAIT FOR RED BARRIER...</div>
-    <button id="brakeBtn" type="button">STANDBY</button>
-  </div>
-
-  <div class="modal hidden" id="roundModal">
-    <div style="font-size:12px; font-weight:800; color:var(--muted);" id="rmLabel">ROUND RESULT</div>
-    <div class="big" id="rmPts">+0 PTS</div>
-    <div id="rmDetail" style="font-size:14px; font-weight:700;"></div>
-    <div class="grid-2">
-      <div class="stat">Base<b id="rmBase">0</b></div>
-      <div class="stat">Reaction Bonus<b id="rmBonus">0</b></div>
-      <div class="stat">Reaction Time<b id="rmRt">-</b></div>
-      <div class="stat">Status<b id="rmFlag">-</b></div>
-    </div>
-    <button class="btn primary" style="width:100%; padding:13px;" type="button" data-action="next-round" id="nextRoundBtn">NEXT ROUND</button>
-  </div>
-
-  <div class="modal hidden" id="finalModal">
-    <div style="font-size:12px; font-weight:800; color:var(--muted);">MATCH COMPLETE • ROOM <span id="fmRoom"></span></div>
-    <div class="big" style="color:var(--accent);" id="fmScore">0 PTS</div>
-    <div class="grid-2">
-      <div class="stat">Accuracy<b id="fmAcc">0/5</b></div>
-      <div class="stat">Avg Reaction<b id="fmRt">-</b></div>
-    </div>
-    <div id="fmReview"></div>
-    <button class="btn primary" style="width:100%; padding:13px; margin-top:10px;" type="button" data-action="replay">PLAY AGAIN</button>
-    <button class="btn" style="width:100%; padding:12px; margin-top:8px;" type="button" data-action="exit-game">BACK TO SUBJECTS &amp; LEADERBOARD</button>
-  </div>
-</div>
-
+<header>BrakeLine Regents</header>
+<main></main>
 <script>
-(() => {
-  'use strict';
+/* CLASS LINKS SETUP
+1. console.firebase.google.com: create a project, then a Realtime Database.
+2. Paste the database URL below (no slash at the end).
+3. In the database "Rules" tab, publish:
+{"rules":{"rooms":{"$r":{".read":true,
+ "quiz":{".write":"!data.exists()"},
+ "scores":{"$p":{".write":true}}}}}}
+*/
+const DB = "";
 
-  const SUBJECT_TRACKS = {
-    Math: [
-      { id: 'algebra1', name: 'Algebra 1', desc: 'Equations, quadratics, slope & systems' },
-      { id: 'geometry', name: 'Geometry', desc: 'Triangles, angles, circles & proofs' },
-      { id: 'algebra2', name: 'Algebra 2', desc: 'Logs, exponentials, polynomials & trig' }
-    ],
-    Science: [
-      { id: 'physics', name: 'Physics', desc: 'Kinematics, forces, circuits & energy' },
-      { id: 'chemistry', name: 'Chemistry', desc: 'Atoms, bonding, moles & pH' },
-      { id: 'biology', name: 'Biology', desc: 'Cells, DNA, mitosis & ecology' }
-    ],
-    'Social Studies': [
-      { id: 'global', name: 'Global History', desc: 'Revolutions, empires & Cold War' },
-      { id: 'us', name: 'U.S. History', desc: 'Constitution, rights & Supreme Court' },
-      { id: 'economics', name: 'Economics', desc: 'Supply/demand, GDP & Fed policy' },
-      { id: 'government', name: 'Government', desc: 'Federalism, branches & amendments' }
-    ]
+const $ = s => document.querySelector(s), app = $("main");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const shuffle = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
+const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+let poll, custom = [];
+const show = h => { clearInterval(poll); app.innerHTML = h; scrollTo(0,0) };
+const api = async (path, body) => {
+  const r = await fetch(`${DB}/rooms/${path}.json`, body && {method:"PUT", body:JSON.stringify(body)});
+  if (!r.ok) throw new Error("Database error " + r.status);
+  return r.json();
+};
+
+/* Algebra 1 question makers: [question, right, wrong, wrong, wrong] */
+const G = [
+  () => { const x=rnd(-12,12), a=rnd(2,9), b=rnd(1,25);
+    return [`Solve for x: ${a}x + ${b} = ${a*x+b}`, x, -x, x+2, x-3] },
+  () => { const x=rnd(-5,5), y=rnd(-8,8), m=rnd(2,7)*(rnd(0,1)||-1), d=rnd(1,4);
+    return [`What is the slope of the line through (${x}, ${y}) and (${x+d}, ${y+m*d})?`, m, -m, m+1, m-1] },
+  () => { const b=rnd(2,9), c=rnd(1,9), k=-rnd(2,7), v=k*k+b*k+c;
+    return [`If f(x) = x² + ${b}x + ${c}, what is f(${k})?`, v, v-2*k*k, v+b, v-2*k] },
+  () => { const p=rnd(1,14), q=rnd(1,14), f=(a,b)=>`(x + ${a})(x + ${b})`;
+    return [`Factor: x² + ${p+q}x + ${p*q}`, f(p,q), `(x − ${p})(x − ${q})`, f(1,p*q), f(p+1,q+1)] },
+  () => { const s=rnd(2,90)*50, r=rnd(2,9);
+    return [`$${s} grows ${r}% each year. Which equation gives the value after t years?`, `y = ${s}(1.0${r})^t`, `y = ${s}(0.0${r})^t`, `y = ${s}(0.9${10-r})^t`, `y = ${s} + 1.0${r}t`] },
+  () => { const a=rnd(-9,15), d=rnd(2,9), n=rnd(8,30);
+    return [`An arithmetic sequence starts at ${a} with common difference ${d}. What is term ${n}?`, a+(n-1)*d, a+n*d, a+(n-2)*d, a*n+d] },
+  () => { const a=rnd(2,7), b=rnd(2,7), k=rnd(2,8);
+    return [`What is the y-intercept of ${a}x + ${b}y = ${a*b*k}?`, `(0, ${a*k})`, `(0, ${b*k})`, `(0, ${a*b*k})`, `(${a*k}, 0)`] }
+];
+function algebra(n){
+  const seen = new Set(load("bl_seen")||[]), out = [];
+  for (let t=0; out.length<n && t<5000; t++){
+    const [q, ...c] = G[t % G.length]().map(String);
+    if (seen.has(q) || new Set(c).size<4) continue;
+    seen.add(q);
+    const o = shuffle(c);
+    out.push({q, c:o, a:o.indexOf(c[0]), img:[]});
+  }
+  save("bl_seen", [...seen].slice(-3000));
+  return shuffle(out);
+}
+
+/* Teacher uploads */
+const lines = s => s.split("\n").map(t => ({t, img:[]}));
+function parse(L){
+  const out = [], key = {}; let block = [], img = [], src = "", inKey = false;
+  const idx = k => isNaN(k) ? "abcd".indexOf(k.toLowerCase()) : k-1;
+  const end = ans => {
+    if (block.length >= 5){
+      let c = block.splice(-4).map(v => v.replace(/^(\*?)\(?[a-d1-4][).]\s+/i, "$1"));
+      const star = c.findIndex(v => /^\*|\*$/.test(v));
+      c = c.map(v => v.replace(/^\*\s*|\s*\*$/g, ""));
+      const q = block.join(" "), num = (q.match(/^(\d+)[.)]\s/)||[])[1];
+      out.push({q: q.replace(/^\d+[.)]\s+/, ""), c, a: ans ?? star, img, src, num});
+    }
+    block = []; img = [];
   };
+  for (const x of L){
+    const t = x.t.trim();
+    if (!inKey && /^answer\s*key/i.test(t)) { end(); inKey = true }
+    if (inKey) { for (const m of t.matchAll(/(\d+)\s*[.):\-]\s*\(?([a-d1-4])\b/gi)) key[m[1]] = idx(m[2]); continue }
+    const m = t.match(/^(?:correct )?answer\s*[:\-]\s*\(?([a-d1-4])\b/i);
+    const e = t.match(/^exam:\s*(.+)/i), p = t.match(/^img:\s*(banks\/\S+)$/i);
+    if (e) { src = e[1]; block = []; img = []; continue }
+    if (p) { img.push(p[1]); continue }
+    if (m) { img.push(...x.img); end(idx(m[1])); continue }
+    if (t && block.length >= 5 && /^\*?\(?[d4][).]\s/i.test(block.at(-1))) end();
+    img.push(...x.img);
+    if (t) block.push(...(/^\*?\(?[a1][).]\s/i.test(t) ? t.split(/\s+(?=\*?\(?[b-d2-4][).]\s)/i) : [t]));
+  }
+  end();
+  out.forEach(o => { if (o.a < 0 && o.num in key) o.a = key[o.num]; delete o.num });
+  return out;
+}
+const shrink = src => new Promise(done => {
+  const im = new Image();
+  im.onload = () => { const k = Math.min(1, 900/Math.max(im.width, im.height)), c = document.createElement("canvas");
+    c.width = im.width*k; c.height = im.height*k; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height); done(c.toDataURL("image/jpeg",.8)) };
+  im.onerror = () => done(src); im.src = src;
+});
+const PROMPT = "Rewrite the multiple-choice questions in my document as plain text. For each: the question on one line, then 4 choices on separate lines starting A) to D), then 'Answer: ' and the letter. Copy the wording exactly. Do not invent questions or answers; leave out the Answer line if the document doesn't give one.";
+const pack = async t => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unpack = t => new Response(new Blob([Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+/* Past Regents banks: banks/<key>.txt in the repo */
+const SUBJ = [["alg1","Algebra 1"],["geo","Geometry"],["alg2","Algebra 2"],["ela","English (ELA)"],["global","Global History & Geography II"],["ushg","U.S. History & Government"],["bio","Life Science: Biology"],["earth","Earth & Space Sciences"],["chem","Chemistry"],["phys","Physics"]];
+const options = () => SUBJ.map(([k,n]) => `<option value="${k}">${n}</option>`).join("");
+function mix(pool, n){ // take turns between exams
+  const by = {}; shuffle(pool).forEach(x => (by[x.src] = by[x.src]||[]).push(x));
+  const g = shuffle(Object.values(by)), out = [];
+  for (let i=0; out.length<n && g.some(a=>a[i]); i++) g.forEach(a => a[i] && out.length<n && out.push(a[i]));
+  return shuffle(out);
+}
+async function draw(k, n){
+  let pool = [];
+  try { const res = await fetch(`banks/${k}.txt`, {cache:"no-cache"}); if (res.ok) pool = parse(lines(await res.text())).filter(x => x.a >= 0) } catch {}
+  if (!pool.length) return k=="alg1" ? algebra(n) : [];
+  const key = x => x.q + x.c.join("|");
+  let used = load("bl_used_"+k)||[], fresh = pool.filter(x => !used.includes(key(x)));
+  if (fresh.length < n) { used = []; fresh = pool }
+  const out = mix(fresh, n);
+  save("bl_used_"+k, used.concat(out.map(key)));
+  return out;
+}
+async function practice(n){
+  const k = $("#sub").value, q = await draw(k, n);
+  if (!q.length) return alert(`No question bank yet for this subject (banks/${k}.txt).`);
+  start(q);
+}
+async function readFile(f){
+  if (!f) return;
+  try {
+    let L;
+    if (/\.docx$/i.test(f.name)){
+      const {value} = await mammoth.convertToHtml({arrayBuffer: await f.arrayBuffer()});
+      const d = new DOMParser().parseFromString(value.replace(/<br \/>/g, "</p><p>"), "text/html");
+      L = [...d.querySelectorAll("p,li,h1,h2,h3")].map(e => {
+        const c = e.cloneNode(true);
+        c.querySelectorAll("ol,ul,p,li").forEach(n => n.remove());
+        return {t: c.textContent, img: [...c.querySelectorAll("img")].map(i => i.getAttribute("src"))};
+      });
+    for (const x of L) x.img = await Promise.all(x.img.map(shrink));
+    } else if (/\.pdf$/i.test(f.name)){
+      const pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer(), isEvalSupported: false}).promise; let text = "";
+      for (let n=1; n<=pdf.numPages; n++) text += (await (await pdf.getPage(n)).getTextContent()).items.map(i => i.str + (i.hasEOL ? "\n" : "")).join("") + "\n";
+      L = lines(text);
+    } else L = lines(await f.text());
+    custom = parse(L); preview();
+  } catch { $("#pre").textContent = "That file couldn't be read. Save it as .docx or .txt and try again." }
+}
+function problems(x){
+  const p = [];
+  if (!x.q.trim()) p.push("Question is empty");
+  if (x.c.some(v => !v.trim())) p.push("A choice is empty");
+  if (new Set(x.c.map(v => v.trim())).size < 4) p.push("Two choices match");
+  if (!(x.a >= 0)) p.push("Tick the correct answer");
+  if (/diagram|graph|figure|picture|shown|table/i.test(x.q) && !x.img.length) p.push("May be missing a picture");
+  return p;
+}
+function preview(){
+  $("#pre").innerHTML = `<h2>Quiz preview</h2><p>${custom.length} questions, ${custom.filter(x => problems(x).length).length} to check</p>` + custom.map((x,i) =>
+    `<fieldset data-i="${i}"><legend>Question ${i+1}</legend><textarea data-f="q" rows="3">${esc(x.q)}</textarea>` +
+    x.img.map(v => `<div class="fig"><img src="${esc(v)}" alt="Diagram"></div>`).join("") +
+    x.c.map((c,k) => `<div class="ch"><input type="radio" name="a${i}" data-f="a" value="${k}" ${x.a===k?"checked":""} aria-label="Correct answer"><input data-f="${k}" value="${esc(c)}"></div>`).join("") +
+    `<p class="warn">${problems(x).join(". ")}</p><label>Add or replace picture<input type="file" accept="image/*" data-f="pic"></label><button data-f="del">Delete question</button></fieldset>`).join("");
+}
+async function edit(ev){
+  const el = ev.target, box = el.closest("[data-i]"), f = el.dataset.f; if (!box || !f) return;
+  const i = +box.dataset.i, x = custom[i];
+  if (f=="del") { custom.splice(i,1); return preview() }
+  if (f=="pic") { x.img = [await shrink(URL.createObjectURL(el.files[0]))]; return preview() }
+  if (f=="q") x.q = el.value; else if (f=="a") x.a = +el.value; else x.c[+f] = el.value;
+  box.querySelector(".warn").textContent = problems(x).join(". ");
+}
 
-  // Expanded non-repeating Regents-style bank
-  const BANK = {
-    algebra1: [
-      { q: 'Solve for x: 3x − 7 = 14', a: 'x = 7', d: ['x = 5', 'x = 21', 'x = 3'], s: '3x = 21 → x = 7' },
-      { q: 'Slope of y = −4x + 9?', a: '−4', d: ['9', '4', '−9'], s: 'Slope-intercept m = −4.' },
-      { q: 'Factor completely: x² − 9', a: '(x − 3)(x + 3)', d: ['(x − 3)²', '(x + 9)(x − 1)', '(x − 9)(x + 1)'], s: 'Difference of squares.' },
-      { q: 'If f(x) = 2x + 5, find f(4).', a: '13', d: ['11', '9', '18'], s: '2(4) + 5 = 13.' },
-      { q: 'Solve: 2(x + 3) = 16', a: 'x = 5', d: ['x = 6.5', 'x = 8', 'x = 11'], s: 'x + 3 = 8 → x = 5.' },
-      { q: 'Which inequality represents "at least 18"?', a: 'x ≥ 18', d: ['x > 18', 'x < 18', 'x ≤ 18'], s: 'At least means ≥.' },
-      { q: 'Zero of y = 2x − 10?', a: '5', d: ['−5', '10', '−10'], s: '2x = 10 → x = 5.' },
-      { q: 'Simplify: (x³)²', a: 'x⁶', d: ['x⁵', 'x⁹', '2x³'], s: 'Multiply exponents: 3·2 = 6.' }
-    ],
-    geometry: [
-      { q: 'Triangle angles are 52° and 68°. Third angle?', a: '60°', d: ['50°', '70°', '120°'], s: '180° − 120° = 60°.' },
-      { q: 'Right triangle legs 6 and 8. Hypotenuse?', a: '10', d: ['12', '14', '9'], s: '√(36 + 64) = 10.' },
-      { q: 'Supplement of 115°?', a: '65°', d: ['75°', '55°', '245°'], s: '180° − 115° = 65°.' },
-      { q: 'Interior angle sum of a pentagon?', a: '540°', d: ['360°', '720°', '180°'], s: '(5 − 2)·180° = 540°.' },
-      { q: 'Circle radius 5. Circumference?', a: '10π', d: ['25π', '5π', '20π'], s: 'C = 2πr = 10π.' },
-      { q: 'Complement of 34°?', a: '56°', d: ['146°', '66°', '46°'], s: '90° − 34° = 56°.' },
-      { q: 'Area of triangle with base 10 and height 6?', a: '30', d: ['60', '16', '20'], s: '½bh = 30.' },
-      { q: 'Slopes of perpendicular lines are…', a: 'Negative reciprocals', d: ['Equal', 'Opposites only', 'Zero'], s: 'm₁·m₂ = −1.' }
-    ],
-    algebra2: [
-      { q: 'Evaluate: log₂(32)', a: '5', d: ['4', '6', '16'], s: '2⁵ = 32.' },
-      { q: 'Simplify: i²', a: '−1', d: ['1', 'i', '−i'], s: 'i² = −1.' },
-      { q: 'Exact value of sin(30°)?', a: '1/2', d: ['√3/2', '√2/2', '1'], s: 'Unit circle sin(30°) = 1/2.' },
-      { q: 'Solve: 4ˣ = 64', a: 'x = 3', d: ['x = 4', 'x = 16', 'x = 2'], s: '4³ = 64.' },
-      { q: 'Degree of 3x⁴ − 2x² + 7?', a: '4', d: ['3', '2', '7'], s: 'Highest exponent is 4.' },
-      { q: 'Period of y = sin(x)?', a: '2π', d: ['π', 'π/2', '4π'], s: 'Standard sine period is 2π.' },
-      { q: 'Simplify: (3 + 2i) + (1 − 5i)', a: '4 − 3i', d: ['4 + 7i', '2 − 3i', '3 − 3i'], s: 'Combine real and imaginary parts.' },
-      { q: 'Inverse of eˣ is…', a: 'ln(x)', d: ['log₁₀(x)', 'x/e', 'e⁻ˣ'], s: 'Natural log undoes base e.' }
-    ],
-    physics: [
-      { q: 'Ohm’s Law: V = 12V, I = 3A. Find R.', a: '4 Ω', d: ['36 Ω', '9 Ω', '0.25 Ω'], s: 'R = V/I = 4 Ω.' },
-      { q: 'F = ma: m = 5 kg, a = 4 m/s². Force?', a: '20 N', d: ['9 N', '1.25 N', '25 N'], s: '5 × 4 = 20 N.' },
-      { q: '120 m in 6 s at constant speed. Velocity?', a: '20 m/s', d: ['12 m/s', '720 m/s', '60 m/s'], s: 'v = d/t = 20 m/s.' },
-      { q: 'Which quantity is a vector?', a: 'Velocity', d: ['Speed', 'Mass', 'Temperature'], s: 'Vectors include direction.' },
-      { q: 'If speed doubles, kinetic energy…', a: 'Quadruples (4×)', d: ['Doubles (2×)', 'Halves (0.5×)', 'Stays same'], s: 'KE ∝ v².' },
-      { q: 'SI unit of work/energy?', a: 'Joule', d: ['Watt', 'Newton', 'Volt'], s: 'Work is measured in Joules.' },
-      { q: 'Wave speed v = fλ: f = 50 Hz, λ = 2 m.', a: '100 m/s', d: ['25 m/s', '52 m/s', '0.04 m/s'], s: 'v = 50 × 2 = 100 m/s.' },
-      { q: 'Free-fall acceleration near Earth?', a: '9.8 m/s²', d: ['3.2 m/s²', '1.6 m/s²', '24.5 m/s²'], s: 'g ≈ 9.8 m/s².' }
-    ],
-    chemistry: [
-      { q: 'Particle that sets atomic number?', a: 'Protons', d: ['Neutrons', 'Electrons', 'Photons'], s: 'Atomic number = protons.' },
-      { q: 'pH 3 is…', a: 'Acidic', d: ['Basic', 'Neutral', 'Buffer'], s: 'pH < 7 is acidic.' },
-      { q: 'Bond formed by sharing electrons?', a: 'Covalent', d: ['Ionic', 'Metallic', 'Nuclear'], s: 'Covalent shares electrons.' },
-      { q: 'At constant T, lower volume means…', a: 'Higher pressure', d: ['Lower pressure', 'Zero pressure', 'No change'], s: 'Boyle’s Law.' },
-      { q: 'Noble gas in this list:', a: 'Neon (Ne)', d: ['Sodium (Na)', 'Chlorine (Cl)', 'Oxygen (O)'], s: 'Group 18.' },
-      { q: 'Avogadro’s number is ~', a: '6.02 × 10²³', d: ['3.00 × 10⁸', '9.81 × 10¹', '1.60 × 10⁻¹⁹'], s: 'Particles per mole.' },
-      { q: 'Reaction that releases heat?', a: 'Exothermic', d: ['Endothermic', 'Isothermal', 'Sublimation'], s: 'ΔH < 0 releases heat.' },
-      { q: 'Horizontal rows on periodic table?', a: 'Periods', d: ['Groups', 'Families', 'Allotropes'], s: 'Rows = periods.' }
-    ],
-    biology: [
-      { q: 'Site of cellular respiration (ATP)?', a: 'Mitochondria', d: ['Ribosome', 'Chloroplast', 'Vacuole'], s: 'Mitochondria make ATP.' },
-      { q: 'In DNA, Adenine pairs with…', a: 'Thymine (T)', d: ['Cytosine (C)', 'Guanine (G)', 'Uracil (U)'], s: 'A–T and C–G.' },
-      { q: 'Mitosis produces how many identical cells?', a: '2', d: ['4', '1', '8'], s: '2 identical diploid cells.' },
-      { q: 'Oxygen-carrying protein in RBCs?', a: 'Hemoglobin', d: ['Insulin', 'Glucose', 'Starch'], s: 'Binds O₂.' },
-      { q: 'Water movement across a membrane?', a: 'Osmosis', d: ['Active transport', 'Mitosis', 'Translation'], s: 'Diffusion of water.' },
-      { q: 'Organelle where photosynthesis occurs?', a: 'Chloroplast', d: ['Lysosome', 'Golgi', 'Nucleolus'], s: 'Contains chlorophyll.' },
-      { q: 'Organisms that make their own food?', a: 'Autotrophs', d: ['Heterotrophs', 'Decomposers', 'Parasites'], s: 'Producers / autotrophs.' },
-      { q: 'RNA replaces Thymine with…', a: 'Uracil', d: ['Adenine', 'Cytosine', 'Guanine'], s: 'RNA uses U instead of T.' }
-    ],
-    global: [
-      { q: 'Magna Carta (1215) primarily aimed to…', a: 'Limit the king’s power', d: ['End feudalism', 'Start Crusades', 'Create EU'], s: 'Monarch subject to law.' },
-      { q: 'Treaty ending WWI (1919)?', a: 'Treaty of Versailles', d: ['Treaty of Paris', 'Magna Carta', 'Yalta'], s: 'Signed in 1919.' },
-      { q: 'Cold War rivalry was mainly…', a: 'U.S. vs. USSR', d: ['France vs. Britain', 'China vs. Japan', 'Spain vs. Portugal'], s: 'Superpower bloc rivalry.' },
-      { q: '1789 French Revolution cause?', a: 'Inequality & debt', d: ['Gold rush', 'Space Race', 'Oil surplus'], s: 'Third Estate burden.' },
-      { q: 'Columbian Exchange transferred…', a: 'Crops, animals & disease', d: ['Paper money', 'Steam engines', 'Radio'], s: 'Hemispheric exchange.' },
-      { q: 'Silk Road mainly facilitated…', a: 'Trade & cultural diffusion', d: ['Polar exploration', 'Naval blockades', 'Spaceflight'], s: 'Eurasian exchange.' },
-      { q: 'Apartheid was a system in…', a: 'South Africa', d: ['Brazil', 'Canada', 'Sweden'], s: 'Racial segregation policy.' },
-      { q: 'Green Revolution focused on…', a: 'Crop yields & agriculture', d: ['Nuclear submarines', 'Rail gauges', 'Textiles'], s: 'High-yield seeds/irrigation.' }
-    ],
-    us: [
-      { q: 'First 10 amendments are the…', a: 'Bill of Rights', d: ['Federalist Papers', 'Articles', 'Magna Carta'], s: 'Ratified 1791.' },
-      { q: 'Ended school segregation (1954)?', a: 'Brown v. Board', d: ['Plessy v. Ferguson', 'Miranda', 'Marbury'], s: 'Overturned Plessy.' },
-      { q: '19th Amendment granted…', a: 'Women’s suffrage', d: ['18yo voting', 'Income tax', 'Term limits'], s: 'Ratified 1920.' },
-      { q: 'New Deal targeted…', a: 'Great Depression', d: ['War of 1812', 'Cold War', 'Vietnam'], s: 'Relief, recovery, reform.' },
-      { q: 'Marbury v. Madison established…', a: 'Judicial review', d: ['Electoral College', 'Veto', 'Cabinet'], s: 'Courts review laws.' },
-      { q: 'Seneca Falls (1848) focused on…', a: 'Women’s rights', d: ['Tariff repeal', 'Homesteading', 'Banking'], s: 'Early suffrage convention.' },
-      { q: 'Marshall Plan aided…', a: 'European recovery', d: ['Latin American tariffs', 'Pacific whaling', 'Canal tolls'], s: 'Post-WWII aid.' },
-      { q: '13th Amendment abolished…', a: 'Slavery', d: ['Poll taxes', 'Prohibition', 'Income tax'], s: 'Ratified 1865.' }
-    ],
-    economics: [
-      { q: 'Demand rises, supply steady → price…', a: 'Increases', d: ['Decreases', 'Zero', 'Negative'], s: 'Upward price pressure.' },
-      { q: 'GDP measures…', a: 'Total output produced', d: ['Debt only', 'Tax rate', 'Exports only'], s: 'Domestic output.' },
-      { q: 'Sustained rise in prices is…', a: 'Inflation', d: ['Deflation', 'Tariff', 'Quota'], s: 'Lowers purchasing power.' },
-      { q: 'Next best alternative given up?', a: 'Opportunity cost', d: ['Fixed cost', 'Revenue', 'Dividend'], s: 'Trade-off cost.' },
-      { q: 'Tax on imports is a…', a: 'Tariff', d: ['Bond', 'Subsidy', 'Patent'], s: 'Import duty.' },
-      { q: 'Central bank of the U.S.?', a: 'Federal Reserve', d: ['SEC', 'IMF', 'FDIC'], s: 'Controls monetary policy.' },
-      { q: 'Price ceiling below equilibrium causes…', a: 'Shortage', d: ['Surplus', 'Zero trade', 'Deflation'], s: 'Qd > Qs.' },
-      { q: 'Limit on quantity imported?', a: 'Quota', d: ['Embargo', 'Subsidy', 'Patent'], s: 'Quantity cap.' }
-    ],
-    government: [
-      { q: 'Power split between federal & states?', a: 'Federalism', d: ['Monarchy', 'Unitary', 'Anarchy'], s: 'Shared constitutional power.' },
-      { q: 'Branch that writes federal laws?', a: 'Legislative', d: ['Executive', 'Judicial', 'Cabinet'], s: 'Congress.' },
-      { q: 'Presidential veto illustrates…', a: 'Checks & balances', d: ['Judicial review', 'Redistricting', 'Filibuster'], s: 'Limits legislative power.' },
-      { q: 'First Amendment protects…', a: 'Speech, press & religion', d: ['Tariffs', 'Draft', 'Coinage'], s: 'Core civil liberties.' },
-      { q: 'Commander-in-Chief is the…', a: 'President', d: ['Speaker', 'Chief Justice', 'Secretary'], s: 'Article II.' },
-      { q: 'Minimum age for U.S. Senator?', a: '30', d: ['25', '35', '21'], s: 'Article I, Section 3.' },
-      { q: 'Term length for U.S. Representative?', a: '2 years', d: ['4 years', '6 years', 'Life'], s: 'House term = 2 years.' },
-      { q: 'Power to impeach starts in the…', a: 'House of Representatives', d: ['Supreme Court', 'Cabinet', 'States'], s: 'House impeaches; Senate tries.' }
-    ],
-    ela: [
-      { q: '“Wind whispered through trees” =', a: 'Personification', d: ['Simile', 'Alliteration', 'Oxymoron'], s: 'Human trait on non-human.' },
-      { q: 'Author’s attitude toward topic?', a: 'Tone', d: ['Plot', 'Setting', 'Resolution'], s: 'Conveyed by diction.' },
-      { q: 'Comparison using “like” or “as”?', a: 'Simile', d: ['Metaphor', 'Hyperbole', 'Irony'], s: 'Explicit comparison.' },
-      { q: 'Correct homophone: “___ team won.”', a: 'Their', d: ['There', 'They’re', 'Their’re'], s: 'Possessive pronoun.' },
-      { q: 'Main role of a thesis statement?', a: 'State central claim', d: ['Cite sources', 'Define words', 'End essay'], s: 'Anchors argument.' },
-      { q: 'Extreme exaggeration for emphasis?', a: 'Hyperbole', d: ['Allusion', 'Foreshadowing', 'Euphemism'], s: 'Deliberate overstatement.' },
-      { q: 'Counterclaim in argument writing…', a: 'Addresses opposing view', d: ['Replaces evidence', 'Ends conclusion', 'Defines slang'], s: 'Strengthens rebuttal.' },
-      { q: 'Repetition of initial consonant sounds?', a: 'Alliteration', d: ['Irony', 'Syntax', 'Diction'], s: 'Sound device.' }
-    ]
+/* Screens */
+function home(){
+  show(`<h1>Know it. Then brake.</h1><p>Get it right for 100 points. Hit the brake fast for up to 50 more.</p>
+  <button class="go" onclick="teacher()">I'm a teacher</button><button class="go" onclick="solo()">I'm a student practicing solo</button><p>Joining a class? Open the link your teacher posted.</p>`);
+}
+function solo(){
+  show(`<h2>Solo practice</h2><p>Your best: ${load("bl_best")||0}</p><label>Subject<select id="sub">${options()}</select></label><button onclick="practice(10)">10 questions</button><button onclick="practice(25)">25 questions</button>`);
+}
+function teacher(){
+  custom = [];
+  show(`<h2>Build your class race</h2>
+  <label>Questions<select id="src" onchange="$('#own').hidden=this.value!='own';$('#std').hidden=this.value=='own'">${options()}<option value="own">My own questions</option></select></label>
+  <div id="std"><label>How many?<input id="n" type="number" value="20" min="5" max="40"></label></div>
+  <div id="own" hidden><p>Upload Word, PDF or text. Mark answers with "Answer: B", a * or an answer key, or tick them below.</p>
+  <input type="file" accept=".docx,.pdf,.txt" onchange="readFile(this.files[0])">
+  <textarea rows="6" placeholder="Or paste your questions here" oninput="custom=parse(lines(this.value));preview()"></textarea>
+  <button onclick="navigator.clipboard.writeText(PROMPT).then(()=>this.textContent='Copied. Use it in your AI tool, then paste the result here.')">Messy document? Copy an AI prompt</button>
+  <div id="pre" oninput="edit(event)" onclick="if(event.target.dataset.f=='del')edit(event)"></div></div>
+  <button class="go" onclick="host()">Create class link</button>`);
+}
+async function host(){
+  const v = $("#src").value;
+  const quiz = v=="own" ? custom : await draw(v, Math.min(40, Math.max(5, +$("#n").value||20)));
+  if (!quiz.length) return alert(v=="own" ? "Add at least one question first." : `No question bank yet. Add banks/${v}.txt to your repo.`);
+  if (v=="own" && quiz.some(x => !(x.a >= 0) || !x.q.trim() || x.c.some(c => !c.trim()))) return alert("Fix the flagged questions first.");
+  if (!DB) {
+    if (quiz.some(x => x.img.length)) return alert("Links with pictures need the database set up.");
+    const link = location.href.split("#")[0] + "#quiz=" + await pack(JSON.stringify(quiz));
+    return show(`<h2>Your class link</h2><input readonly value="${esc(link)}" onclick="this.select()"><button class="go" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).then(()=>this.textContent='Copied ✓')">Copy link</button><p>Students can take this quiz from your live site. The class leaderboard stays off until the database is added.</p>`);
+  }
+  const id = [...crypto.getRandomValues(new Uint32Array(2))].map(x => x.toString(36)).join("");
+  try { await api(id+"/quiz", quiz) } catch (e) { return alert("Couldn't create the link. " + e.message) }
+  location.hash = "host=" + id;
+}
+const board = (s,n) => s.sort((a,b) => b.score-a.score).map((p,i) =>
+  `<div class="row"><span>${["🥇","🥈","🥉"][i]||i+1} ${esc(p.name)} (${+p.i}/${n})</span><b>${+p.score}</b></div>`).join("");
+const watch = f => { const t = () => f().catch(()=>{}); t(); poll = setInterval(t, 4000) };
+
+async function hostView(id){
+  const quiz = await api(id+"/quiz"); if (!quiz) return home();
+  const link = location.href.split("#")[0] + "#room=" + id;
+  show(`<h2>Your class is ready</h2><p>Post this link in Google Classroom:</p><input readonly value="${esc(link)}" onclick="this.select()">
+  <button class="go" id="cp">Copy student link</button><p>Bookmark this page to come back to your results.</p>
+  <h2>Live leaderboard</h2><div id="lb">Waiting for students</div><h2>Reteach these</h2><div id="mm">Most-missed questions show up here</div>
+  <button onclick="location.hash=''">Make another quiz</button>`);
+  $("#cp").onclick = e => navigator.clipboard.writeText(link).then(() => e.target.textContent = "Copied ✓");
+  watch(async () => {
+    const s = Object.values(await api(id+"/scores") || {}); if (!s.length) return;
+    $("#lb").innerHTML = board(s, quiz.length);
+    const miss = {}; s.forEach(p => (p.miss||[]).forEach(i => miss[i] = (miss[i]||0)+1));
+    const top = Object.entries(miss).sort((a,b) => b[1]-a[1]).slice(0,5);
+    if (top.length) $("#mm").innerHTML = top.map(([i,n]) => `<div class="row"><span>${esc(quiz[i].q)}</span><b>${n} missed</b></div>`).join("");
+  });
+}
+async function join(id){
+  let quiz; try { quiz = await api(id+"/quiz") } catch {}
+  if (!quiz) return show(`<h2>This link isn't working</h2><p>Check your connection, or ask your teacher for a new link.</p>`);
+  const old = load("bl_"+id); if (old) return start(quiz, id, old);
+  show(`<h2>Join the class race</h2><input id="nm" maxlength="16" placeholder="First name or nickname"><button class="go" id="go">Start</button>`);
+  $("#go").onclick = () => { const name = $("#nm").value.trim(); if (name) start(quiz, id, {name}) };
+}
+
+function start(quiz, id, old={}){
+  const p = {name:"You", pid:Math.random().toString(36).slice(2,10), i:0, score:0, right:0, streak:0, miss:[], ...old};
+  p.miss = p.miss || [];
+  const sync = () => { if (!id) return; save("bl_"+id, p); api(`${id}/scores/${p.pid}`, p).catch(()=>{}) };
+  const result = (h,s) => {
+    show(`<div class="mid"><h1>${esc(h)}</h1><p>${esc(s)}</p><h2>${p.score} points</h2><button class="go" id="nx">Next</button></div>`);
+    $("#nx").onclick = ask;
   };
-
-  const LB_KEY = 'brakeline_lb_v2';
-  const PACK_KEY = 'brakeline_custom_packs_v2';
-
-  const state = {
-    mode: 'solo', // solo | teacher
-    isHostMatch: false,
-    subject: 'English',
-    trackId: 'ela',
-    trackName: 'English (ELA)',
-    room: 'RGTS',
-    phase: 'idle', // idle | q | wait | react | round | done
-    round: 0,
-    totalRounds: 5,
-    score: 0,
-    correctCount: 0,
-    reactionMsList: [],
-    reviews: [],
-    pool: [],
-    qTimer: null,
-    qStart: 0,
-    waitTimer: null,
-    flashAt: 0,
-    brakeUsed: false,
-    lastResult: null,
-    roadOffset: 0,
-    barrierP: 0,
-    flashVisual: false
-  };
-
-  const $ = (id) => document.getElementById(id);
-  const roomInput = $('roomCode');
-  const nameInput = $('playerName');
-
-  function getRoom() {
-    const v = (roomInput.value || 'RGTS').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'RGTS';
-    roomInput.value = v;
-    return v;
-  }
-  function getPlayer() {
-    return (nameInput.value || 'Student').trim().slice(0, 18) || 'Student';
-  }
-
-  function loadLb() {
-    try { return JSON.parse(localStorage.getItem(LB_KEY) || '{}'); } catch (_) { return {}; }
-  }
-  function saveLb(data) {
-    try { localStorage.setItem(LB_KEY, JSON.stringify(data)); } catch (_) {}
-  }
-  function addLbEntry(entry) {
-    const data = loadLb();
-    const r = entry.room;
-    data[r] = data[r] || [];
-    data[r].push(entry);
-    data[r].sort((a, b) => b.score - a.score || a.avgRt - b.avgRt);
-    data[r] = data[r].slice(0, 25);
-    saveLb(data);
-    renderLb();
-  }
-  function renderLb() {
-    const r = getRoom();
-    $('lbRoomLabel').textContent = r;
-    const rows = (loadLb()[r] || []);
-    $('lbList').innerHTML = rows.length
-      ? rows.map((x, i) => `<div class="lb-row"><b>#${i + 1}</b><span><b>${escapeHtml(x.name)}</b> <span class="lb-rt">${escapeHtml(x.track)}</span></span><span class="lb-rt">${x.avgRt ? x.avgRt + ' ms' : '—'}</span><span class="lb-pts">${x.score} PTS</span></div>`).join('')
-      : '<p class="muted" style="margin-top:8px;">No scores in this room yet. Finish a match to post.</p>';
-  }
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  function loadCustomPacks() {
-    try { return JSON.parse(localStorage.getItem(PACK_KEY) || '{}'); } catch (_) { return {}; }
-  }
-  function saveCustomPack(trackId, items) {
-    const p = loadCustomPacks();
-    p[trackId] = items;
-    try { localStorage.setItem(PACK_KEY, JSON.stringify(p)); } catch (_) {}
-  }
-
-  function parseCustomText(raw) {
-    const txt = (raw || '').trim();
-    if (!txt) return [];
-    if (txt.startsWith('[')) {
-      const arr = JSON.parse(txt);
-      return arr.filter(x => x && x.q && x.a && Array.isArray(x.d) && x.d.length >= 1).map(x => ({
-        q: String(x.q), a: String(x.a), d: x.d.slice(0, 3).map(String), s: String(x.s || 'Custom teacher question.')
-      }));
-    }
-    return txt.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
-      const parts = line.split('|').map(s => s.trim());
-      if (parts.length < 3) return null;
-      const [q, a, d1, d2, d3, s] = parts;
-      return { q, a, d: [d1, d2 || 'Option B', d3 || 'Option C'], s: s || 'Custom teacher question.' };
-    }).filter(Boolean);
-  }
-
-  function buildPool(trackId, isHost) {
-    const builtIn = (BANK[trackId] || BANK.ela).slice();
-    const custom = (loadCustomPacks()[trackId] || []).slice();
-    const includeBuiltIn = !isHost || $('useBuiltIn').checked;
-    let combined = [];
-    if (includeBuiltIn) combined = combined.concat(builtIn);
-    if (isHost) combined = combined.concat(custom);
-    if (!combined.length) combined = builtIn;
-    for (let i = combined.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [combined[i], combined[j]] = [combined[j], combined[i]];
-    }
-    return combined;
-  }
-
-  function startMatch(subject, trackId, trackName, isHost) {
-    state.room = getRoom();
-    state.subject = subject;
-    state.trackId = trackId;
-    state.trackName = trackName;
-    state.isHostMatch = !!isHost;
-    state.pool = buildPool(trackId, isHost);
-    state.round = 0;
-    state.totalRounds = Math.min(5, state.pool.length);
-    state.score = 0;
-    state.correctCount = 0;
-    state.reactionMsList = [];
-    state.reviews = [];
-    state.phase = 'q';
-
-    document.body.classList.add('locked');
-    $('gameOverlay').classList.remove('hidden');
-    $('finalModal').classList.add('hidden');
-    $('roundModal').classList.add('hidden');
-    $('hudTrack').textContent = trackName;
-    $('hudMode').textContent = isHost ? `HOST • ${state.room}` : `SOLO • ${state.room}`;
-    updateHud();
-    nextQuestion();
-  }
-
-  function updateHud() {
-    $('hudRound').textContent = `R${Math.min(state.round + 1, state.totalRounds)} / ${state.totalRounds}`;
-    $('hudScore').textContent = `${state.score} PTS`;
-  }
-
-  function nextQuestion() {
-    clearInterval(state.qTimer);
-    clearTimeout(state.waitTimer);
-    state.phase = 'q';
-    state.brakeUsed = false;
-    state.flashVisual = false;
-    state.barrierP = 0.08;
-    updateHud();
-
-    const item = state.pool[state.round % state.pool.length];
-    const opts = [{ t: item.a, ok: true }, ...item.d.map(x => ({ t: x, ok: false }))];
-    for (let i = opts.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [opts[i], opts[j]] = [opts[j], opts[i]];
-    }
-
-    $('qMeta').textContent = `QUESTION ${state.round + 1} OF ${state.totalRounds} • +100 BASE TO UNLOCK BRAKE`;
-    $('qText').textContent = item.q;
-    const optsEl = $('qOpts');
-    optsEl.innerHTML = '';
-    opts.forEach((o, idx) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'opt-btn';
-      b.textContent = o.t;
-      b.dataset.ok = o.ok ? '1' : '0';
-      b.dataset.idx = String(idx);
-      optsEl.appendChild(b);
-    });
-
-    $('qBox').classList.remove('hidden');
-    $('brakeWrap').classList.add('hidden');
-    $('roundModal').classList.add('hidden');
-
-    const limit = 10000;
-    state.qStart = performance.now();
-    $('qTimerBar').style.width = '100%';
-    state.qTimer = setInterval(() => {
-      const p = Math.max(0, 1 - (performance.now() - state.qStart) / limit);
-      $('qTimerBar').style.width = (p * 100) + '%';
-      if (p <= 0) {
-        clearInterval(state.qTimer);
-        answerQuestion(false, 'TIMEOUT', item);
-      }
-    }, 40);
-  }
-
-  function answerQuestion(isOk, picked, item) {
-    if (state.phase !== 'q') return;
-    clearInterval(state.qTimer);
-    $('qBox').classList.add('hidden');
-
-    if (!isOk) {
-      state.reviews.push({ r: state.round + 1, q: item.q, picked, a: item.a, s: item.s });
-      state.phase = 'round';
-      state.lastResult = { base: 0, bonus: 0, rt: null, flag: 'WRONG ANSWER', detail: 'No reaction test unlocked. 0 points.' };
-      showRoundModal();
-      return;
-    }
-
-    state.correctCount++;
-    state.score += 100;
-    updateHud();
-    beginReactionGate();
-  }
-
-  function beginReactionGate() {
-    state.phase = 'wait';
-    state.brakeUsed = false;
-    state.flashVisual = false;
-    const btn = $('brakeBtn');
-    btn.classList.remove('armed');
-    btn.textContent = 'WAIT...';
-    $('brakeCallout').textContent = 'CORRECT (+100)! WAIT FOR RED FLASH — 1 TAP ONLY';
-    $('brakeWrap').classList.remove('hidden');
-
-    const delay = 850 + Math.floor(Math.random() * 1400);
-    state.waitTimer = setTimeout(() => {
-      if (state.phase !== 'wait') return;
-      state.phase = 'react';
-      state.flashAt = performance.now();
-      state.flashVisual = true;
-      btn.classList.add('armed');
-      btn.textContent = 'BRAKE NOW!';
-      $('brakeCallout').textContent = 'RED FLASH! TAP BRAKE!';
-    }, delay);
-  }
-
-  function onBrakeTap() {
-    if (state.brakeUsed) return;
-    if (state.phase === 'wait') {
-      // Jumped the gun: +0 extra, no deduction, one chance consumed
-      clearTimeout(state.waitTimer);
-      state.brakeUsed = true;
-      state.phase = 'round';
-      $('brakeWrap').classList.add('hidden');
-      state.lastResult = {
-        base: 100, bonus: 0, rt: null,
-        flag: 'JUMPED GUN', detail: 'Tapped early — +0 extra (no deduction).'
-      };
-      showRoundModal();
-      return;
-    }
-    if (state.phase !== 'react') return;
-    state.brakeUsed = true;
-    state.phase = 'round';
-    $('brakeWrap').classList.add('hidden');
-
-      const rt = Math.round(performance.now() - state.flashAt);
-    state.reactionMsList.push(rt);
-    // Smooth bonus: <=180ms => 150, >=1200ms => 15 floor
-    let bonus;
-    if (rt <= 180) bonus = 150;
-    else if (rt >= 1200) bonus = 15;
-    else bonus = Math.round(150 - ((rt - 180) / (1200 - 180)) * (150 - 15));
-
-    state.score += bonus;
-    updateHud();
-    state.lastResult = {
-      base: 100, bonus, rt,
-      flag: rt <= 280 ? 'RAZOR FAST' : (rt >= 1000 ? 'LATE FLOOR' : 'CLEAN STOP'),
-      detail: `Base +100 + Reaction Bonus +${bonus}`
+  const brake = () => {
+    show(`<div class="mid"><h2>Correct, +100</h2><p>Wait for red, then tap.</p><button id="brake">Wait</button></div>`);
+    const b = $("#brake"); let t0 = 0, done = false;
+    const timer = setTimeout(() => { t0 = performance.now(); b.className = "hot"; b.textContent = "BRAKE!"; navigator.vibrate?.(80) }, rnd(1300,3800));
+    b.onpointerdown = b.onkeydown = () => {
+      if (done) return; done = true; clearTimeout(timer);
+      if (!t0) return result("Too early", "No bonus this time. You keep your 100.");
+      const ms = Math.round(performance.now()-t0), bonus = Math.max(7, Math.min(50, Math.round(50-(ms-200)*0.043)));
+      p.score += bonus; sync(); result(`+${bonus} brake bonus`, `You braked in ${ms} ms`);
     };
-    showRoundModal();
-  }
-
-  function showRoundModal() {
-    const r = state.lastResult;
-    $('rmLabel').textContent = `ROUND ${state.round + 1} OF ${state.totalRounds}`;
-    $('rmPts').textContent = `+${r.base + r.bonus} PTS`;
-    $('rmDetail').textContent = r.detail;
-    $('rmBase').textContent = `+${r.base}`;
-    $('rmBonus').textContent = `+${r.bonus}`;
-    $('rmRt').textContent = r.rt != null ? `${r.rt} ms` : '—';
-    $('rmFlag').textContent = r.flag;
-    $('nextRoundBtn').textContent = state.round + 1 < state.totalRounds ? 'NEXT ROUND' : 'SEE FINAL LEADERBOARD';
-    $('roundModal').classList.remove('hidden');
-  }
-
-  function finishMatch() {
-    state.phase = 'done';
-    $('roundModal').classList.add('hidden');
-    $('finalModal').classList.remove('hidden');
-
-    const avgRt = state.reactionMsList.length
-      ? Math.round(state.reactionMsList.reduce((a, b) => a + b, 0) / state.reactionMsList.length)
-      : 0;
-
-    $('fmRoom').textContent = state.room;
-    $('fmScore').textContent = `${state.score} PTS`;
-    $('fmAcc').textContent = `${state.correctCount}/${state.totalRounds}`;
-    $('fmRt').textContent = avgRt ? `${avgRt} ms` : '—';
-    $('fmReview').innerHTML = state.reviews.length
-      ? state.reviews.map(m => `<div class="review-item"><b>R${m.r}:</b> ${escapeHtml(m.q)}<br>You: ${escapeHtml(m.picked)} • Answer: <b>${escapeHtml(m.a)}</b><div class="muted">${escapeHtml(m.s)}</div></div>`).join('')
-      : '<div style="color:var(--good); font-weight:800; font-size:13px;">Clean sweep — zero missed questions!</div>';
-
-    addLbEntry({
-      room: state.room,
-      name: getPlayer(),
-      track: state.trackName,
-      score: state.score,
-      avgRt,
-      ts: Date.now()
+  };
+  const ask = () => {
+    if (p.i >= quiz.length) return finish();
+    const x = quiz[p.i];
+    show(`<p>Question ${p.i+1} of ${quiz.length}, ${p.score} points ${p.streak>1 ? "🔥"+p.streak : ""}</p><h2>${esc(x.q)}</h2>` +
+      (x.img||[]).filter(s => /^(data:image\/|banks\/)/.test(s)).map(s => `<div class="fig"><img src="${esc(s)}" alt="Question diagram"></div>`).join("") +
+      x.c.map((c,k) => `<button data-k="${k}">${esc(c)}</button>`).join("") + (x.src ? `<p><small>From the New York State Education Department, ${esc(x.src)} Regents Exam. nysedregents.org</small></p>` : ""));
+    app.querySelectorAll("[data-k]").forEach(el => el.onclick = () => {
+      const n = p.i++;
+      if (+el.dataset.k !== x.a) { p.streak = 0; p.miss.push(n); sync(); return result("Not this one", "Answer: " + x.c[x.a]) }
+      p.score += 100; p.right++; p.streak++; sync(); brake();
     });
-  }
+  };
+  const finish = () => {
+    if (!id) save("bl_best", Math.max(load("bl_best")||0, p.score));
+    show(`<div class="mid"><h1>Finished: ${p.score}</h1><p>${p.right} of ${quiz.length} correct</p></div><div id="lb"></div>${id ? "" : `<button class="go" onclick="home()">Race again</button>`}`);
+    if (id) watch(async () => { $("#lb").innerHTML = board(Object.values(await api(id+"/scores") || {}), quiz.length) });
+  };
+  sync(); ask();
+}
 
-  function exitGame() {
-    clearInterval(state.qTimer);
-    clearTimeout(state.waitTimer);
-    state.phase = 'idle';
-    document.body.classList.remove('locked');
-    $('gameOverlay').classList.add('hidden');
-    renderLb();
-  }
-
-  // --- Single Delegated Event System (fixes all clicking issues) ---
-  document.addEventListener('click', (e) => {
-    const target = e.target.closest('button, [data-action], [data-subject], [data-mode], .opt-btn');
-    if (!target) return;
-
-    if (target.matches('.opt-btn') && state.phase === 'q') {
-      const item = state.pool[state.round % state.pool.length];
-      const ok = target.dataset.ok === '1';
-      target.classList.add(ok ? 'ok' : 'no');
-      setTimeout(() => answerQuestion(ok, target.textContent, item), 220);
-      return;
-    }
-
-    const mode = target.dataset.mode;
-    if (mode) {
-      state.mode = mode;
-      document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b === target));
-      $('soloSection').classList.toggle('hidden', mode !== 'solo');
-      $('teacherSection').classList.toggle('hidden', mode !== 'teacher');
-      return;
-    }
-
-    const subj = target.dataset.subject;
-    if (subj) {
-      document.querySelectorAll('.subj-card').forEach(c => c.classList.toggle('selected', c === target));
-      if (subj === 'English') {
-        $('topicDrawer').classList.add('hidden');
-        startMatch('English', 'ela', 'English (ELA)', false);
-        return;
-      }
-      const list = SUBJECT_TRACKS[subj] || [];
-      $('drawerTitle').textContent = `${subj} — Pick a Regents Track`;
-      $('topicGrid').innerHTML = list.map(t =>
-        `<button type="button" class="topic-btn" data-action="start-track" data-subj="${escapeHtml(subj)}" data-track="${t.id}" data-name="${escapeHtml(t.name)}"><b>${escapeHtml(t.name)}</b><span>${escapeHtml(t.desc)}</span></button>`
-      ).join('');
-      $('topicDrawer').classList.remove('hidden');
-      return;
-    }
-
-    const action = target.dataset.action;
-    if (!action) return;
-
-    if (action === 'close-drawer') $('topicDrawer').classList.add('hidden');
-    else if (action === 'start-track') startMatch(target.dataset.subj, target.dataset.track, target.dataset.name, false);
-    else if (action === 'exit-game') exitGame();
-    else if (action === 'next-round') {
-      state.round++;
-      if (state.round < state.totalRounds) nextQuestion();
-      else finishMatch();
-    } else if (action === 'replay') startMatch(state.subject, state.trackId, state.trackName, state.isHostMatch);
-    else if (action === 'jump-lb') $('lbSection').scrollIntoView({ behavior: 'smooth' });
-    else if (action === 'start-host') {
-      const trackId = $('hostTrack').value;
-      const raw = $('customPackInput').value.trim();
-      if (raw) {
-        try {
-          const parsed = parseCustomText(raw);
-          if (!parsed.length) { $('hostStatus').textContent = 'No valid custom questions parsed.'; return; }
-          saveCustomPack(trackId, parsed);
-          $('hostStatus').textContent = `Saved ${parsed.length} custom question(s) for ${trackId}.`;
-        } catch (err) {
-          $('hostStatus').textContent = `JSON error: ${err.message}`;
-          return;
-        }
-      }
-      const label = $('hostTrack').selectedOptions[0].textContent;
-      startMatch('Host', trackId, label, true);
-    } else if (action === 'copy-room-link') {
-      const url = `${location.href.split('?')[0]}?room=${encodeURIComponent(getRoom())}`;
-      navigator.clipboard?.writeText(url).catch(() => {});
-      target.textContent = 'Copied!';
-      setTimeout(() => { target.textContent = 'Copy Room Link'; }, 1400);
-    } else if (action === 'export-lb') {
-      const r = getRoom();
-      const blob = new Blob([JSON.stringify({ room: r, entries: loadLb()[r] || [] }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `brakeline-${r}.json`;
-      a.click();
-    } else if (action === 'clear-lb') {
-      const r = getRoom();
-      const d = loadLb();
-      delete d[r];
-      saveLb(d);
-      renderLb();
-    }
-  });
-
-  $('brakeBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); onBrakeTap(); });
-  $('brakeBtn').addEventListener('click', onBrakeTap);
-  roomInput.addEventListener('input', renderLb);
-
-  $('packFile').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => { $('customPackInput').value = String(reader.result || ''); };
-    reader.readAsText(f);
-  });
-
-  $('importLbFile').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const r = (parsed.room || getRoom()).toUpperCase();
-        const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
-        const d = loadLb();
-        d[r] = (d[r] || []).concat(entries).sort((a, b) => b.score - a.score).slice(0, 50);
-        saveLb(d);
-        roomInput.value = r;
-        renderLb();
-      } catch (_) {}
-    };
-    reader.readAsText(f);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && (state.phase === 'wait' || state.phase === 'react')) {
-      e.preventDefault();
-      onBrakeTap();
-    }
-  });
-
-  // --- Lightweight 2D Highway Canvas ---
-  const canvas = $('roadCanvas');
-  const ctx = canvas.getContext('2d');
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-  }
-  resize();
-  window.addEventListener('resize', resize);
-
-  function draw() {
-    const w = canvas.width, h = canvas.height, hz = h * 0.44;
-    ctx.fillStyle = state.flashVisual ? '#2a080d' : '#050811';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#0d1529';
-    ctx.beginPath();
-    ctx.moveTo(w * 0.43, hz); ctx.lineTo(w * 0.57, hz);
-    ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h);
-    ctx.closePath();
-    ctx.fill();
-
-    state.roadOffset = (state.roadOffset + (state.phase === 'wait' || state.phase === 'react' ? 0.025 : 0.006)) % 1;
-    ctx.strokeStyle = state.flashVisual ? '#f87171' : 'rgba(56,189,248,0.65)';
-    ctx.lineWidth = Math.max(2, w * 0.004);
-    for (let i = 0; i < 9; i++) {
-      const t1 = ((i / 9) + state.roadOffset) % 1;
-      const t2 = Math.min(1, t1 + 0.05);
-      ctx.beginPath();
-      ctx.moveTo(w / 2, hz + t1 * t1 * (h - hz));
-      ctx.lineTo(w / 2, hz + t2 * t2 * (h - hz));
-      ctx.stroke();
-    }
-
-    if (state.phase === 'wait' || state.phase === 'react') {
-      state.barrierP = Math.min(0.85, state.barrierP + 0.004);
-      const p = state.barrierP;
-      const by = hz + p * p * (h - hz) * 0.85;
-      const bw = w * (0.14 + p * 0.72);
-      ctx.fillStyle = state.phase === 'react' ? '#ef4444' : '#0284c7';
-      ctx.fillRect((w - bw) / 2, by - 22, bw, 22);
-    }
-    requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
-
-  const qRoom = new URLSearchParams(location.search).get('room');
-  if (qRoom) roomInput.value = qRoom.toUpperCase().slice(0, 6);
-  renderLb();
-})();
+function route(){
+  const [k, id=""] = location.hash.slice(1).split("=");
+  if (k=="quiz" && id) return unpack(id).then(t => start(JSON.parse(t))).catch(home);
+  if (DB && /^[a-z0-9]+$/.test(id)) { if (k=="host") return hostView(id); if (k=="room") return join(id) }
+  home();
+}
+onhashchange = route; route();
 </script>
 </body>
 </html>
