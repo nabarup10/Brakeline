@@ -1,148 +1,351 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BrakeLine: quiz races for Regents review</title>
-<meta name="description" content="Turn review questions into a class race. Answer right, then hit the brake.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23e5233d' stroke='%2314213d' stroke-width='5'/></svg>">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>window.pdfjsLib && (pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js")</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BrakeLine — Regents Crunch</title>
 <style>
-:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#14213d;--mut:#55607a;--line:#dde1ea;--sign:#ffc400;--red:#e5233d}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif}
-h1,h2,.logo{font-family:'Barlow Condensed',Impact,sans-serif;font-style:italic;line-height:1.05}
-h1{font-size:clamp(40px,8vw,68px);margin:0 0 14px}h2{font-size:30px;margin:24px 0 10px}h3{margin:0 0 4px;font-size:19px}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:1040px;margin:auto;padding:14px 16px}
-.logo{display:flex;align-items:center;gap:10px;font-size:28px;color:var(--ink);text-decoration:none}
-.logo i{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px var(--ink)}
-nav{display:flex;gap:8px}
-main{max-width:640px;margin:auto;padding:8px 16px 48px;min-height:70vh}main.wide{max-width:1040px}
-button,input,select,textarea{font:inherit;width:100%;padding:13px 16px;margin:6px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left}
-button{font-weight:700;cursor:pointer}button:hover{border-color:var(--ink)}
-header button{width:auto;margin:0;padding:8px 14px;text-align:center}
-:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
-.go{background:var(--ink);border-color:var(--ink);color:#fff;text-align:center}
-.hero{display:grid;gap:24px;background:var(--ink);color:#fff;border-radius:20px;padding:32px 22px;border-bottom:10px solid var(--sign)}
-.hero .go{background:var(--sign);border-color:var(--sign);color:var(--ink)}
-.cta{display:flex;flex-wrap:wrap;gap:10px}.cta button{width:auto}
-.cols{display:grid;gap:24px;margin:36px 0}
-@media(min-width:760px){.hero{grid-template-columns:1.4fr 1fr;align-items:center;padding:56px}.cols{grid-template-columns:repeat(3,1fr)}}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px}
-.fig{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0}.fig img{display:block;max-width:100%;margin:auto}
-.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-.mid{text-align:center}
-progress{width:100%;height:8px;accent-color:var(--red)}
-#brake,#demo{width:220px;height:220px;border-radius:50%;display:block;margin:16px auto;text-align:center;font-size:34px;border:12px solid #000;background:#3a4256;color:#fff;touch-action:manipulation;user-select:none}
-#brake.hot,#demo.hot{background:var(--red);box-shadow:0 0 70px var(--red)}
-fieldset{border:1px solid var(--line);background:var(--card);border-radius:12px;margin:12px 0;min-width:0}
-.ch{display:flex;gap:8px;align-items:center}.ch [type=radio]{width:24px;height:24px;flex:none}.warn{color:#9a5700}
-footer{max-width:1040px;margin:auto;padding:24px 16px;border-top:1px solid var(--line);color:var(--mut);font-size:15px}
-.toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:480px;margin:auto;background:var(--ink);color:#fff;padding:14px 18px;border-radius:10px;border-left:6px solid var(--sign)}
+  :root {
+    --bg: #050811;
+    --panel: rgba(12, 20, 38, 0.94);
+    --border: rgba(148, 163, 184, 0.22);
+    --border-hi: rgba(56, 189, 248, 0.6);
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --good: #22c55e;
+    --bad: #ef4444;
+    --warn: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+  body.locked { overflow: hidden; height: 100dvh; }
+  .hidden { display: none !important; }
+  button, input, textarea, select { font-family: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+
+  #roadCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  #app {
+    position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(56,189,248,0.16), transparent 42%),
+      radial-gradient(circle at 85% 15%, rgba(99,102,241,0.16), transparent 42%),
+      linear-gradient(180deg, rgba(5,8,17,0.88), rgba(5,8,17,0.78) 55%, rgba(5,8,17,0.96));
+  }
+  .nav {
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px);
+    background: rgba(5,8,17,0.88); border-bottom: 1px solid var(--border);
+  }
+  .nav-in {
+    max-width: 1160px; margin: 0 auto; padding: 12px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101d; font-weight: 900;
+  }
+  .brand span { color: var(--accent); font-weight: 700; }
+  .nav-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill-input {
+    display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+    background: rgba(15,23,42,0.95); border: 1px solid var(--border); font-size: 12px; color: var(--muted); font-weight: 700;
+  }
+  .pill-input input {
+    width: 78px; border: none; background: transparent; color: #fff; font-weight: 900;
+    letter-spacing: 1px; text-transform: uppercase; outline: none;
+  }
+  .pill-input input.name-in { width: 115px; letter-spacing: 0; text-transform: none; }
+  .btn {
+    border: 1px solid var(--border); background: rgba(15,23,42,0.95); color: #fff;
+    padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 800;
+  }
+  .btn:hover { border-color: var(--border-hi); }
+  .btn.primary { background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d; border: none; }
+  .btn.active { border-color: var(--accent); background: rgba(56,189,248,0.18); color: #e0f2fe; }
+  .btn.danger { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+
+  .wrap { max-width: 1160px; width: 100%; margin: 0 auto; padding: 24px 18px 56px; flex: 1; }
+  .role-gate { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px; }
+  @media (max-width: 700px) { .role-gate { grid-template-columns: 1fr; } }
+  .role-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 22px; text-align: left; color: #fff;
+  }
+  .role-card.active, .role-card:hover { border-color: var(--border-hi); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
+  .role-card h2 { margin: 6px 0 6px; font-size: 22px; }
+  .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+  .hero { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 22px; align-items: center; margin-bottom: 22px; }
+  @media (max-width: 840px) { .hero { grid-template-columns: 1fr; } }
+  .hero h1 { margin: 8px 0 10px; font-size: clamp(30px, 4.6vw, 46px); line-height: 1.06; font-weight: 900; }
+  .grad { background: linear-gradient(90deg, #38bdf8, #a5b4fc, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+  .kpi b { display: block; font-size: 20px; font-weight: 900; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 960px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 540px) { .grid-4 { grid-template-columns: 1fr; } }
+  .subj-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+    padding: 18px; text-align: left; color: #fff; display: flex; flex-direction: column; gap: 8px;
+  }
+  .subj-card:hover, .subj-card.selected { border-color: var(--border-hi); transform: translateY(-2px); }
+  .subj-foot { font-size: 12px; color: #7dd3fc; font-weight: 800; margin-top: auto; }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-top: 16px; }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  textarea.pack-area {
+    width: 100%; min-height: 120px; border-radius: 12px; padding: 10px;
+    background: rgba(2,6,23,0.88); border: 1px solid var(--border); color: #e2e8f0;
+    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 8px;
+  }
+
+  .preview-item {
+    border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 10px;
+    background: rgba(2,6,23,0.65);
+  }
+  .preview-item.flagged { border-color: rgba(245,158,11,0.75); }
+  .diagram-postcard {
+    background: #ffffff; color: #0f172a; border-radius: 10px; padding: 8px;
+    border: 2px solid #cbd5e1; margin: 8px 0; max-width: 360px;
+  }
+  .diagram-postcard img { display: block; max-width: 100%; max-height: 180px; margin: auto; }
+  .warn-text { color: #fbbf24; font-size: 12px; font-weight: 700; margin-top: 6px; }
+
+  .share-box {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;
+  }
+  .share-box input {
+    flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border-hi); background: rgba(2,6,23,0.95); color: #7dd3fc; font-weight: 700;
+  }
+
+  .panel-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 20px; }
+  @media (max-width: 860px) { .panel-grid { grid-template-columns: 1fr; } }
+  .lb-row {
+    display: grid; grid-template-columns: 36px 1fr auto auto; gap: 8px; align-items: center;
+    padding: 9px 10px; border-radius: 10px; background: rgba(2,6,23,0.65);
+    border: 1px solid rgba(148,163,184,0.12); margin-top: 7px; font-size: 13px;
+  }
+  .lb-pts { font-weight: 900; color: var(--accent); }
+
+  /* Game overlay */
+  #gameOverlay { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  .hud { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; pointer-events: auto; }
+  .hud-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hud-pill { background: rgba(12,20,38,0.94); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+  .q-box {
+    width: min(94vw, 660px); margin: auto; pointer-events: auto;
+    background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi); border-radius: 20px; padding: 20px;
+  }
+  .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-bottom: 12px; }
+  .bar > div { height: 100%; width: 100%; background: var(--accent); }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
+  .opt-btn { padding: 13px; border-radius: 12px; border: 1px solid var(--border); background: rgba(15,23,42,0.98); color: #fff; font-size: 14px; font-weight: 700; text-align: left; }
+  .opt-btn.ok { border-color: var(--good); background: rgba(34,197,94,0.22); }
+  .opt-btn.no { border-color: var(--bad); background: rgba(239,68,68,0.22); }
+  .brake-wrap { position: fixed; inset-x: 0; bottom: 0; padding: 18px 16px 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; }
+  .callout { background: rgba(5,8,17,0.94); border: 1px solid var(--border-hi); padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 900; }
+  #brakeBtn { width: min(92vw, 440px); height: 92px; border-radius: 22px; border: 2px solid rgba(255,255,255,0.28); background: rgba(30,41,59,0.95); color: #cbd5e1; font-size: 26px; font-weight: 900; letter-spacing: 2px; }
+  #brakeBtn.armed { background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; border-color: #fecaca; box-shadow: 0 0 38px rgba(239,68,68,0.9); }
+  .modal { width: min(92vw, 520px); margin: auto; pointer-events: auto; background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi); border-radius: 20px; padding: 22px; text-align: center; max-height: 88dvh; overflow-y: auto; }
+  .big { font-size: 38px; font-weight: 900; margin: 6px 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .stat { background: rgba(15,23,42,0.92); border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 11px; color: var(--muted); }
+  .stat b { display: block; color: #fff; font-size: 15px; margin-top: 3px; }
+  .review-item { text-align: left; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: 12px; padding: 10px; margin-top: 8px; font-size: 13px; }
 </style>
 </head>
 <body>
-<header><a class="logo" href="#" onclick="home();return false"><i></i>BrakeLine</a><nav><button onclick="solo()">Practice</button><button class="go" onclick="teacher()">Teachers</button></nav></header>
-<main></main>
-<footer><details><summary>Privacy</summary><p>No accounts. In a class race, your nickname, score and missed questions are saved to the class database, where anyone with the class link can see them. This device remembers your progress, best score and questions you've seen. Fonts and file readers load from Google and cdnjs.</p></details><p>BrakeLine is not affiliated with or endorsed by the New York State Education Department.</p></footer>
-<script>
-/* CLASS LINKS SETUP
-1. console.firebase.google.com: create a project, then a Realtime Database.
-2. Paste the database URL below (no slash at the end).
-3. In the database "Rules" tab, publish:
-{"rules":{"rooms":{"$r":{".read":true,
- "quiz":{".write":"!data.exists()"},
- "scores":{"$p":{".write":true}}}}}}
-*/
-const DB = "";
+<canvas id="roadCanvas"></canvas>
 
-const $ = s => document.querySelector(s), app = $("main");
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
-const shuffle = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
-const load = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
-const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-let poll, custom = [];
-const show = h => { clearInterval(poll); app.className = ""; app.innerHTML = h; scrollTo(0,0) };
-const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","alert"); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4000) };
-const bonusFor = ms => Math.max(7, Math.min(50, Math.round(50-(ms-200)*0.043)));
-const api = async (path, body) => {
-  const opts = body !== undefined ? {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : undefined;
-  const r = await fetch(`${DB}/rooms/${path}.json`, opts);
-  if (!r.ok) throw new Error("Database error " + r.status);
-  return r.json();
-};
+<div id="app">
+  <header class="nav">
+    <div class="nav-in">
+      <div class="brand">
+        <div class="brand-badge">B</div>
+        <div>BrakeLine <span>Regents</span></div>
+      </div>
+      <div class="nav-controls">
+        <div class="pill-input">PLAYER <input id="playerName" class="name-in" maxlength="18" placeholder="Student"></div>
+        <div class="pill-input">ROOM <input id="roomCode" maxlength="10" placeholder="RGTS-1"></div>
+        <button class="btn" type="button" data-action="copy-room-link">Copy Class Link</button>
+      </div>
+    </div>
+  </header>
 
-/* Algebra 1 question makers: [question, right, wrong, wrong, wrong] */
-const G = [
-  () => { const x=rnd(-12,12), a=rnd(2,9), b=rnd(1,25);
-    return [`Solve for x: ${a}x + ${b} = ${a*x+b}`, x, -x, x+2, x-3] },
-  () => { const x=rnd(-5,5), y=rnd(-8,8), m=rnd(2,7)*(rnd(0,1)||-1), d=rnd(1,4);
-    return [`What is the slope of the line through (${x}, ${y}) and (${x+d}, ${y+m*d})?`, m, -m, m+1, m-1] },
-  () => { const b=rnd(2,9), c=rnd(1,9), k=-rnd(2,7), v=k*k+b*k+c;
-    return [`If f(x) = x² + ${b}x + ${c}, what is f(${k})?`, v, v-2*k*k, v+b, v-2*k] },
-  () => { const p=rnd(1,14), q=rnd(1,14), f=(a,b)=>`(x + ${a})(x + ${b})`;
-    return [`Factor: x² + ${p+q}x + ${p*q}`, f(p,q), `(x − ${p})(x − ${q})`, f(1,p*q), f(p+1,q+1)] },
-  () => { const s=rnd(2,90)*50, r=rnd(2,9);
-    return [`$${s} grows ${r}% each year. Which equation gives the value after t years?`, `y = ${s}(1.0${r})^t`, `y = ${s}(0.0${r})^t`, `y = ${s}(0.9${10-r})^t`, `y = ${s} + 1.0${r}t`] },
-  () => { const a=rnd(-9,15), d=rnd(2,9), n=rnd(8,30);
-    return [`An arithmetic sequence starts at ${a} with common difference ${d}. What is term ${n}?`, a+(n-1)*d, a+n*d, a+(n-2)*d, a*n+d] },
-  () => { const a=rnd(2,7), b=rnd(2,7), k=rnd(2,8);
-    return [`What is the y-intercept of ${a}x + ${b}y = ${a*b*k}?`, `(0, ${a*k})`, `(0, ${b*k})`, `(0, ${a*b*k})`, `(${a*k}, 0)`] }
-];
-function algebra(n){
-  const seen = new Set(load("bl_seen")||[]), out = [];
-  for (let t=0; out.length<n && t<5000; t++){
-    const [q, ...c] = G[t % G.length]().map(String);
-    if (seen.has(q) || new Set(c).size<4) continue;
-    seen.add(q);
-    const o = shuffle(c);
-    out.push({q, c:o, a:o.indexOf(c[0]), img:[], src:"alg1_gen"});
-  }
-  save("bl_seen", [...seen].slice(-3000));
-  return shuffle(out);
-}
+  <main class="wrap">
+    <section class="role-gate" aria-label="Choose role">
+      <button class="role-card active" type="button" data-role="student">
+        <div class="hud-pill" style="display:inline-block;color:#7dd3fc;">STUDENT</div>
+        <h2>Join or Practice Solo</h2>
+        <p class="muted">Enter a teacher’s class room link or pick a Regents track for 40-minute no-repeat review.</p>
+      </button>
+      <button class="role-card" type="button" data-role="teacher">
+        <div class="hud-pill" style="display:inline-block;color:#fde68a;">TEACHER HOST</div>
+        <h2>Build Room &amp; Share Link</h2>
+        <p class="muted">Use mixed past-Regents questions or upload/extract your own doc, preview &amp; fix errors, and get a standalone class link.</p>
+      </button>
+    </section>
 
-/* Teacher uploads */
-const lines = s => s.split("\n").map(t => ({t, img:[]}));
-function parse(L){
-  const out = [], key = {}; let block = [], img = [], src = "", inKey = false;
-  const idx = k => isNaN(k) ? "abcd".indexOf(k.toLowerCase()) : k-1;
-  const end = ans => {
-    if (block.length >= 5){
-      let c = block.splice(-4).map(v => v.replace(/^(\*?)\(?[a-d1-4][).]\s+/i, "$1"));
-      const star = c.findIndex(v => /^\*|\*$/.test(v));
-      c = c.map(v => v.replace(/^\*\s*|\s*\*$/g, ""));
-      const q = block.join(" "), num = (q.match(/^(\d+)[.)]\s/)||[])[1];
-      out.push({q: q.replace(/^\d+[.)]\s+/, ""), c, a: ans ?? star, img, src, num});
-    }
-    block = []; img = [];
-  };
-  for (const x of L){
-    const t = x.t.trim();
-    if (!inKey && /^answer\s*key/i.test(t)) { end(); inKey = true }
-    if (inKey) { for (const m of t.matchAll(/(\d+)\s*[.):\-]\s*\(?([a-d1-4])\b/gi)) key[m[1]] = idx(m[2]); continue }
-    const m = t.match(/^(?:correct )?answer\s*[:\-]\s*\(?([a-d1-4])\b/i);
-    const e = t.match(/^exam:\s*(.+)/i), p = t.match(/^img:\s*(banks\/\S+)$/i);
-    if (e) { src = e[1]; block = []; img = []; continue }
-    if (p) { img.push(p[1]); continue }
-    if (m) { img.push(...x.img); end(idx(m[1])); continue }
-    if (t && block.length >= 5 && /^\*?\(?[d4][).]\s/i.test(block.at(-1))) end();
-    img.push(...x.img);
-    if (t) block.push(...(/^\*?\(?[a1][).]\s/i.test(t) ? t.split(/\s+(?=\*?\(?[b-d2-4][).]\s)/i) : [t]));
-  }
-  end();
-  out.forEach(o => { if (o.a < 0 && o.num in key) o.a = key[o.num]; delete o.num });
-  return out;
-}
-const shrink = src => new Promise(done => {
-  const im = new Image();
-  im.onload = () => { const k = Math.min(1, 900/Math.max(im.width, im.height)), c = document.createElement("canvas");
-    c.width = im.width*k; c.height = im.height*k; const g = c.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height); done(c.toDataURL("image/jpeg",.8)) };
+    <section class="hero">
+      <div>
+        <div class="hud-pill" style="display:inline-block;color:#7dd3fc;">NY Regents Crunch • Anti-Repeat Pool</div>
+        <h1>Know the <span class="grad">Regents</span>. Brake on cue.</h1>
+        <p class="muted">Right answer = <b>+100</b> &amp; unlocks <b>1 brake tap</b> (<b>+10 to +75</b> integer bonus). Wrong = <b>0</b> &amp; skips brake. Early tap = <b>+0 extra</b> (no penalty).</p>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><b>11</b><span class="muted">Regents Tracks</span></div>
+        <div class="kpi"><b>+100</b><span class="muted">Base Points</span></div>
+        <div class="kpi"><b>+75 MAX</b><span class="muted">Brake Bonus</span></div>
+        <div class="kpi"><b>0-DUP</b><span class="muted">Rotation Tracker</span></div>
+      </div>
+    </section>
+
+    <!-- STUDENT VIEW -->
+    <section id="studentView">
+      <div class="grid-4">
+        <button class="subj-card" type="button" data-subject="Math"><h3>Math</h3><p class="muted">Algebra 1, Geometry, Algebra 2</p><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="Science"><h3>Science</h3><p class="muted">Physics, Chemistry, Biology</p><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="Social Studies"><h3>Social Studies</h3><p class="muted">Global, U.S., Econ, Gov</p><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="English"><h3>English (ELA)</h3><p class="muted">Rhetoric, tone, claims &amp; grammar</p><div class="subj-foot">Start ELA ▶</div></button>
+      </div>
+
+      <section class="card hidden" id="topicDrawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong id="drawerTitle">Select Track</strong>
+          <button class="btn" type="button" data-action="close-drawer">Close</button>
+        </div>
+        <div class="row-actions" id="topicGrid"></div>
+      </section>
+    </section>
+
+    <!-- TEACHER HOST VIEW (Creates link + live dashboard, does NOT start a student race on host) -->
+    <section class="card hidden" id="teacherView">
+      <h3>Teacher Room Builder (Host Lobby — No Student Race on Host)</h3>
+      <div class="row-actions">
+        <label class="btn" style="cursor:pointer;">
+          <input type="file" id="teacherFile" accept=".txt,.csv,.json,.md,.html" style="display:none;">
+          Upload Doc / Questions (No Size Cap)
+        </label>
+        <select id="hostTrack" class="btn">
+          <option value="algebra1">Math — Algebra 1</option>
+          <option value="geometry">Math — Geometry</option>
+          <option value="algebra2">Math — Algebra 2</option>
+          <option value="physics">Science — Physics</option>
+          <option value="chemistry">Science — Chemistry</option>
+          <option value="biology">Science — Biology</option>
+          <option value="global">Social Studies — Global History</option>
+          <option value="us">Social Studies — U.S. History</option>
+          <option value="economics">Social Studies — Economics</option>
+          <option value="government">Social Studies — Government</option>
+          <option value="ela">English — ELA</option>
+        </select>
+        <select id="hostSource" class="btn">
+          <option value="standard">Standard Mixed Regents Bank</option>
+          <option value="custom">My Uploaded / Extracted Questions</option>
+          <option value="hybrid">Hybrid (Custom + Regents Bank)</option>
+        </select>
+        <label class="pill-input">QUESTIONS <input id="hostCount" type="number" min="5" max="45" value="20" style="width:56px;text-align:center;"></label>
+        <button class="btn primary" type="button" data-action="create-room-link">Generate Class Link</button>
+      </div>
+
+      <textarea class="pack-area" id="extractorInput" placeholder="Paste teacher doc text, pipe CSV (q|ans|d1|d2|d3|explain), or JSON. Click 'Extract & Check' to preview diagrams/answers before publishing."></textarea>
+      <div class="row-actions">
+        <button class="btn" type="button" data-action="extract-preview">Extract &amp; Run Checker</button>
+        <button class="btn" type="button" data-action="add-blank-q">+ Add Question Manually</button>
+        <span id="extractStatus" class="muted"></span>
+      </div>
+
+      <div id="previewList"></div>
+
+      <div id="hostLinkCard" class="card hidden" style="background:rgba(2,6,23,0.75);border-color:var(--accent);">
+        <strong>Class Link Ready (Share in Google Classroom)</strong>
+        <div class="share-box">
+          <input id="generatedClassLink" readonly>
+          <button class="btn primary" type="button" data-action="copy-generated-link">Copy Link</button>
+          <button class="btn" type="button" data-action="preview-as-student">Open Student Preview</button>
+        </div>
+        <div id="missedSummary" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section class="panel-grid" id="lbSection">
+      <div class="card" style="margin-top:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3>Class Leaderboard (<span id="lbRoomLabel">RGTS-1</span>)</h3>
+          <div class="row-actions" style="margin:0;">
+            <button class="btn" type="button" data-action="export-lb">Export JSON</button>
+            <button class="btn danger" type="button" data-action="clear-lb">Reset Room</button>
+          </div>
+        </div>
+        <div id="lbList"></div>
+      </div>
+      <div class="card" style="margin-top:0;">
+        <h3>40-Minute Anti-Repeat &amp; AI Extraction Note</h3>
+        <p class="muted"><b>No-repeat rotation:</b> Seen question IDs are tracked per room/device so standard sets rotate across past exams instead of repeating the same 5.</p>
+        <p class="muted"><b>Diagrams:</b> Uploaded image/diagram snippets render inside a white postcard frame (<code>.diagram-postcard</code>) so graphs stay readable.</p>
+        <p class="muted"><b>Multi-device sync:</b> LocalStorage works immediately for solo/same-device demos; connect a tiny backend endpoint to <code>ROOM_CONFIG</code> for live cross-Chromebook rooms.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- STUDENT RACE OVERLAY -->
+<div id="gameOverlay" class="hidden">
+  <div class="hud">
+    <div class="hud-group">
+      <button class="btn" type="button" data-action="exit-game">← Exit</button>
+      <div class="hud-pill" id="hudTrack">Track</div>
+      <div class="hud-pill" id="hudRound">R1 / 20</div>
+      <div class="hud-pill" id="hudScore">0 PTS</div>
+    </div>
+    <div class="hud-pill" id="hudRoom">ROOM</div>
+  </div>
+
+  <div class="q-box hidden" id="qBox">
+    <div class="bar"><div id="qTimerBar"></div></div>
+    <div style="font-size:11px;font-weight:800;color:#7dd3fc;" id="qMeta"></div>
+    <div id="qDiagram" class="diagram-postcard hidden"></div>
+    <div id="qText" style="font-size:18px;font-weight:800;margin-top:8px;"></div>
+    <div class="opts" id="qOpts"></div>
+  </div>
+
+  <div class="brake-wrap hidden" id="brakeWrap">
+    <div class="callout" id="brakeCallout">WAIT FOR RED BARRIER — 1 TAP ONLY</div>
+    <button id="brakeBtn" type="button">STANDBY</button>
+  </div>
+
+  <div class="modal hidden" id="roundModal">
+    <div style="font-size:12px;font-weight:800;color:var(--muted);" id="rmLabel"></div>
+    <div class="big" id="rmPts">+0 PTS</div>
+    <div id="rmDetail" style="font-size:14px;font-weight:700;"></div>
+    <div class="grid-2">
+      <div class="stat">Base<b id="rmBase">0</b></div>
+      <div class="stat">Brake Bonus<b id="rmBonus">0</b></div>
+      <div class="stat">Reaction<b id="rmRt">-</b></div>
+      <div class="stat">Status<b id="rmFlag">-</b></div>
+    </div>
+    <button class="btn primary" style="width:100%;padding:13px;" type="button" data-action="next-round" id="nextRoundBtn">NEXT</button>
+  </div>
+
+  <div class="modal hidden" id="finalModal">
+    <div style="font-size:12px;font-weight:800;color:var(--muted);">RACE COMPLETE • <span id="fmRoom"></span></div>
+    <div class="big" style="color:var(--accent);" id="fmScore">0 PTS</div>
+    <div class="grid-2">
+      <div class="stat">Accuracy<b id="fmAcc">0/0</b></div>
+      <div class="stat">Avg Reaction<b id="fmRt">-</b></div>
+    </div>
+    <div id="fmReview"></div>
+    <button class="btn im,0,0,c.width,c.height); done(c.toDataURL("image/jpeg",.8)) };
   im.onerror = () => done(src); im.src = src;
 });
 const PROMPT = "Rewrite the multiple-choice questions in my document as plain text. For each: the question on one line, then 4 choices on separate lines starting A) to D), then 'Answer: ' and the letter. Copy the wording exactly. Do not invent questions or answers; leave out the Answer line if the document doesn't give one.";
