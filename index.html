@@ -3,192 +3,493 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BrakeLine: Regents Crunch</title>
+<title>BrakeLine — Regents Crunch</title>
 <style>
   :root {
     --bg: #050811;
-    --panel: rgba(10, 16, 30, 0.88);
-    --border: rgba(56, 189, 248, 0.35);
+    --bg-elevated: #0b1120;
+    --panel: rgba(12, 19, 36, 0.88);
+    --border: rgba(148, 163, 184, 0.16);
+    --border-bright: rgba(56, 189, 248, 0.42);
     --accent: #38bdf8;
+    --accent-2: #6366f1;
     --good: #22c55e;
     --bad: #ef4444;
     --warn: #f59e0b;
     --text: #f8fafc;
     --muted: #94a3b8;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0; padding: 0; width: 100%; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden;
   }
-  #gameCanvas {
-    position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
-  }
-  #ui {
-    position: fixed; inset: 0; z-index: 10; pointer-events: none;
-    display: flex; flex-direction: column; justify-content: space-between;
-  }
-  .interactive { pointer-events: auto; }
+  body.in-game { overflow: hidden; height: 100dvh; }
+
   .hidden { display: none !important; }
+  button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 
-  /* HUD */
-  #hud {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 16px; gap: 10px;
-    background: linear-gradient(to bottom, rgba(5,8,17,0.85), transparent);
+  /* Full-screen animated road canvas */
+  #roadCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; z-index: 0;
   }
-  .hud-pill {
-    background: var(--panel); border: 1px solid var(--border);
-    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
-    letter-spacing: 0.4px; white-space: nowrap;
-  }
-  .grip-dry { color: var(--good); border-color: rgba(34,197,94,0.5); }
-  .grip-ice { color: #67e8f9; border-color: rgba(103,232,249,0.7); box-shadow: 0 0 12px rgba(56,189,248,0.4); }
 
-  /* Overlays */
-  .overlay {
-    position: fixed; inset: 0; z-index: 20;
-    display: flex; align-items: center; justify-content: center;
-    padding: 16px; background: rgba(4, 7, 15, 0.72); backdrop-filter: blur(6px);
+  /* ================= WEBSITE SHELL ================= */
+  #siteView {
+    position: relative; z-index: 5; min-height: 100dvh;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(circle at 18% 10%, rgba(56, 189, 248, 0.14), transparent 40%),
+      radial-gradient(circle at 82% 18%, rgba(99, 102, 241, 0.14), transparent 42%),
+      linear-gradient(180deg, rgba(5, 8, 17, 0.86) 0%, rgba(5, 8, 17, 0.72) 55%, rgba(5, 8, 17, 0.96) 100%);
   }
-  .card {
-    width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 18px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
-    pointer-events: auto;
+
+  .navbar {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(5, 8, 17, 0.78);
+    border-bottom: 1px solid var(--border);
   }
-  h1 {
-    margin: 0 0 4px; font-size: 28px; font-weight: 900; letter-spacing: -0.5px;
-    background: linear-gradient(90deg, #38bdf8, #f8fafc, #f43f5e);
+  .nav-inner {
+    max-width: 1120px; margin: 0 auto; padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff;
+  }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 900; font-size: 16px; color: #04101d;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+  }
+  .brand-text { font-weight: 900; font-size: 18px; letter-spacing: -0.4px; }
+  .brand-text span { color: var(--accent); font-weight: 700; }
+
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .room-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted);
+  }
+  .room-chip input {
+    width: 58px; background: transparent; border: none; outline: none;
+    color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 2px;
+    text-transform: uppercase; text-align: center;
+  }
+
+  .container {
+    width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 20px 56px;
+    flex: 1;
+  }
+
+  /* Hero */
+  .hero {
+    padding: 20px 0 34px;
+    display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: center;
+  }
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; padding: 14px 0 24px; }
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.1); border: 1px solid var(--border-bright);
+    color: #7dd3fc; font-size: 12px; font-weight: 700; margin-bottom: 14px;
+  }
+  .hero h1 {
+    margin: 0 0 12px; font-size: clamp(32px, 5vw, 52px); line-height: 1.05;
+    font-weight: 900; letter-spacing: -1.2px;
+  }
+  .grad {
+    background: linear-gradient(90deg, #38bdf8, #a5b4fc, #f472b6);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
-  .banner {
-    background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.6);
-    color: #fde68a; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
-    margin-bottom: 14px; text-align: center;
+  .hero p {
+    margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 560px;
   }
 
-  label { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin: 10px 0 6px; text-transform: uppercase; }
-  #codeInput {
-    width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border);
-    background: rgba(2,6,23,0.9); color: #fff; font-size: 24px; font-weight: 900;
-    text-align: center; letter-spacing: 8px; text-transform: uppercase; outline: none;
-  }
-  .pack-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-  .pack-btn {
-    padding: 12px 6px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.3);
-    background: rgba(15,23,42,0.8); color: var(--muted); font-weight: 800; font-size: 13px;
-    cursor: pointer; touch-action: manipulation;
-  }
-  .pack-btn.active {
-    border-color: var(--accent); color: #fff; background: rgba(56,189,248,0.2);
-  }
-  .btn-primary {
-    width: 100%; padding: 16px; border: none; border-radius: 14px;
-    background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d;
-    font-size: 18px; font-weight: 900; letter-spacing: 0.6px; cursor: pointer;
-    touch-action: manipulation;
-    box-shadow: 0 8px 24px rgba(56,189,248,0.35);
-  }
-  .btn-secondary {
-    width: 100%; padding: 13px; border: 1px solid var(--border); border-radius: 12px;
-    background: rgba(15,23,42,0.9); color: #fff; font-size: 14px; font-weight: 800;
-    cursor: pointer; touch-action: manipulation; margin-top: 8px;
+  .challenge-bar {
+    margin-top: 16px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 14px; border-radius: 12px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a; font-size: 13px; font-weight: 800;
   }
 
-  /* Question UI */
-  #questionPanel {
-    width: 100%; max-width: 500px; margin: 0 auto;
-    background: rgba(7, 12, 24, 0.92); border: 1px solid var(--border);
-    border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  .hero-stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
   }
-  .timer-track { height: 6px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+    backdrop-filter: blur(10px);
+  }
+  .stat-card b { display: block; font-size: 22px; font-weight: 900; color: #fff; }
+  .stat-card span { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  /* Subject Tree Section */
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .section-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+  .section-head p { margin: 0; font-size: 13px; color: var(--muted); }
+
+  .subject-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  }
+  @media (max-width: 960px) { .subject-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 540px) { .subject-grid { grid-template-columns: 1fr; } }
+
+  .subject-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px; padding: 20px; text-align: left; color: #fff;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    backdrop-filter: blur(12px);
+  }
+  .subject-card:hover, .subject-card.selected {
+    transform: translateY(-2px);
+    border-color: var(--border-bright);
+    background: rgba(16, 28, 52, 0.94);
+  }
+  .sub-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: grid; place-items: center; font-size: 20px; font-weight: 900;
+    margin-bottom: 12px;
+  }
+  .sub-math .sub-icon { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35); }
+  .sub-sci .sub-icon { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+  .sub-soc .sub-icon { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+  .sub-ela .sub-icon { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168,85,247,0.35); }
+
+  .subject-card h3 { margin: 0 0 6px; font-size: 19px; font-weight: 800; }
+  .subject-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .sub-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 700; color: #7dd3fc;
+    border-top: 1px solid var(--border); padding-top: 12px;
+  }
+
+  /* Subtopic Drawer */
+  #topicDrawer {
+    margin-top: 20px;
+    background: rgba(10, 18, 36, 0.92);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px; padding: 22px;
+    backdrop-filter: blur(14px);
+    animation: slideUp 0.18s ease-out;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .drawer-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .drawer-top h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  .drawer-top span { font-size: 13px; color: var(--muted); }
+  .topic-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+  }
+  .topic-btn {
+    background: rgba(15, 23, 42, 0.95); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; color: #fff; text-align: left;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .topic-btn:hover {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.14);
+  }
+  .topic-btn b { display: block; font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+  .topic-btn span { font-size: 12px; color: var(--muted); }
+
+  /* Footer / How it works */
+  .info-strip {
+    margin-top: 34px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  }
+  @media (max-width: 720px) { .info-strip { grid-template-columns: 1fr; } }
+  .info-box {
+    background: rgba(10, 16, 30, 0.72); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px;
+  }
+  .info-box b { display: block; font-size: 14px; margin-bottom: 4px; color: #e2e8f0; }
+  .info-box span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 18px 20px; text-align: center; font-size: 12px; color: var(--muted);
+    background: rgba(5, 8, 17, 0.85);
+  }
+
+  /* ================= IN-GAME HUD ================= */
+  #gameView {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; justify-content: space-between;
+    pointer-events: none;
+  }
+  .hud-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 12px 16px;
+    background: linear-gradient(to bottom, rgba(5, 8, 17, 0.92), transparent);
+    pointer-events: auto;
+  }
+  .hud-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hud-pill {
+    background: rgba(12, 19, 36, 0.9); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+    letter-spacing: 0.3px; white-space: nowrap;
+  }
+  .grip-dry { color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+  .grip-ice { color: #67e8f9; border-color: rgba(103, 232, 249, 0.65); }
+  .btn-ghost {
+    background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border);
+    color: #cbd5e1; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  }
+
+  /* Question Panel */
+  #questionWrap {
+    width: 100%; max-width: 580px; margin: auto auto 18px; padding: 0 14px;
+    pointer-events: auto;
+  }
+  .q-card {
+    background: rgba(8, 14, 28, 0.94); border: 1px solid var(--border-bright);
+    border-radius: 20px; padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(12px);
+  }
+  .timer-track {
+    height: 6px; background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px; overflow: hidden; margin-bottom: 12px;
+  }
   .timer-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.05s linear; }
-  .q-text { font-size: 15px; font-weight: 800; text-align: center; margin-bottom: 8px; }
-  #svgBox {
-    width: 100%; height: 130px; display: flex; align-items: center; justify-content: center;
-    background: rgba(2,6,23,0.75); border-radius: 10px; border: 1px solid rgba(148,163,184,0.2); margin-bottom: 10px;
+  .q-meta {
+    display: flex; justify-content: space-between; font-size: 11px; font-weight: 800;
+    color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px;
   }
-  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q-text { font-size: 17px; font-weight: 800; line-height: 1.4; margin-bottom: 14px; color: #fff; }
+  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .answers-grid { grid-template-columns: 1fr; } }
   .ans-btn {
-    padding: 15px 10px; border-radius: 12px; border: 1px solid rgba(56,189,248,0.4);
-    background: rgba(15,23,42,0.95); color: #fff; font-size: 17px; font-weight: 900;
-    cursor: pointer; touch-action: manipulation;
+    padding: 14px 12px; border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.96); color: #fff;
+    font-size: 15px; font-weight: 700; text-align: left;
   }
-  .ans-btn.correct { background: rgba(34,197,94,0.25); border-color: var(--good); color: #bbf7d0; }
-  .ans-btn.wrong { background: rgba(239,68,68,0.25); border-color: var(--bad); color: #fecaca; }
+  .ans-btn.correct { background: rgba(34, 197, 94, 0.25); border-color: var(--good); color: #bbf7d0; }
+  .ans-btn.wrong { background: rgba(239, 68, 68, 0.25); border-color: var(--bad); color: #fecaca; }
 
-  /* Brake Phase UI */
+  /* Brake Zone */
   #brakeZone {
-    position: fixed; inset-x: 0; bottom: 0; padding: 16px;
-    display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 15;
+    position: fixed; inset-x: 0; bottom: 0; padding: 18px 16px 26px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    pointer-events: auto;
   }
   #statusCallout {
-    background: rgba(5,8,17,0.86); border: 1px solid var(--border);
-    padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
-    text-align: center;
+    background: rgba(5, 8, 17, 0.9); border: 1px solid var(--border-bright);
+    padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 800;
   }
   #brakeBtn {
-    width: min(92vw, 440px); height: 92px; border-radius: 20px;
-    border: 3px solid rgba(255,255,255,0.25); background: rgba(30,41,59,0.85);
-    color: #cbd5e1; font-size: 28px; font-weight: 900; letter-spacing: 2px;
-    cursor: pointer; touch-action: manipulation; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    width: min(92vw, 440px); height: 88px; border-radius: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    background: rgba(30, 41, 59, 0.92); color: #cbd5e1;
+    font-size: 26px; font-weight: 900; letter-spacing: 2px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   }
   #brakeBtn.armed {
     background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff;
-    border-color: #fecaca; box-shadow: 0 0 36px rgba(239,68,68,0.8);
-    animation: pulse 0.4s infinite alternate;
+    border-color: #fecaca; box-shadow: 0 0 36px rgba(239, 68, 68, 0.85);
+    animation: pulse 0.35s infinite alternate;
   }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.03); } }
 
-  /* Round result toast */
-  #roundToast {
-    margin: auto; width: min(92vw, 380px);
-    background: rgba(7, 12, 24, 0.94); border: 1px solid var(--border);
-    border-radius: 16px; padding: 16px; text-align: center;
+  /* Round & Final Result Modals */
+  .modal-card {
+    width: min(92vw, 460px); margin: auto;
+    background: rgba(8, 14, 28, 0.95); border: 1px solid var(--border-bright);
+    border-radius: 20px; padding: 22px; text-align: center;
+    pointer-events: auto; max-height: 88dvh; overflow-y: auto;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
   }
-  .big-stat { font-size: 32px; font-weight: 900; margin: 4px 0; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .big-stat { font-size: 36px; font-weight: 900; margin: 4px 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
   .mini-box {
-    background: rgba(15,23,42,0.85); border-radius: 10px; padding: 8px;
-    border: 1px solid rgba(148,163,184,0.2); font-size: 12px; color: var(--muted);
+    background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; font-size: 11px; color: var(--muted); font-weight: 700;
   }
-  .mini-box b { display: block; color: #fff; font-size: 15px; margin-top: 2px; }
+  .mini-box b { display: block; color: #fff; font-size: 15px; margin-top: 3px; }
+  .btn-primary {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d;
+    font-size: 15px; font-weight: 900; letter-spacing: 0.4px;
+  }
+  .btn-secondary {
+    width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 12px;
+    background: rgba(15, 23, 42, 0.92); color: #fff; font-size: 14px; font-weight: 800;
+    margin-top: 8px;
+  }
   .mistake-item {
-    text-align: left; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35);
-    border-radius: 10px; padding: 10px; margin-top: 8px; font-size: 13px;
+    text-align: left; background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 12px;
+    padding: 10px; margin-top: 8px; font-size: 13px; line-height: 1.4;
   }
-  .mistake-item b { color: #fca5a5; }
-  .mistake-item .step { color: #bbf7d0; margin-top: 4px; font-family: monospace; }
+  .mistake-item .step { color: #bbf7d0; margin-top: 4px; font-family: monospace; font-size: 12px; }
 </style>
 </head>
 <body>
-<canvas id="gameCanvas"></canvas>
+<canvas id="roadCanvas"></canvas>
 
-<div id="ui">
-  <div id="hud">
-    <div class="hud-pill" id="hudRound">R1 / 5</div>
-    <div class="hud-pill" id="hudGrip">DRY • μ=0.85</div>
+<!-- ================= LANDING WEBSITE ================= -->
+<div id="siteView">
+  <header class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="#" id="brandHome">
+        <div class="brand-mark">B</div>
+        <div class="brand-text">BrakeLine <span>Regents</span></div>
+      </a>
+      <div class="nav-right">
+        <div class="room-chip" title="Share the same 4-letter code for identical questions">
+          CODE
+          <input id="codeInput" maxlength="4" placeholder="RGTS" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">NY Regents Study Simulator • 5-Round Braking Duel</div>
+        <h1>Master the <span class="grad">Regents</span> before you hit the barrier.</h1>
+        <p>Answer a timed Regents question to lock in dry-road grip, then slam the brakes when the barrier flashes red. Wrong answer? Black ice. Built for fast classroom warm-ups and head-to-head room codes.</p>
+        <div id="challengeBanner" class="challenge-bar hidden"></div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-card"><b>4</b><span>Core Subjects</span></div>
+        <div class="stat-card"><b>11</b><span>Regents Tracks</span></div>
+        <div class="stat-card"><b>5</b><span>Rounds / Match</span></div>
+        <div class="stat-card"><b>0</b><span>Logins Needed</span></div>
+      </div>
+    </section>
+
+    <div class="section-head">
+      <h2>Choose a Subject</h2>
+      <p>Select a subject to pick your Regents course—or launch straight into ELA.</p>
+    </div>
+
+    <section class="subject-grid" id="subjectGrid">
+      <button class="subject-card sub-math" type="button" data-subject="Math">
+        <div>
+          <div class="sub-icon">∑</div>
+          <h3>Math</h3>
+          <p>Equations, proofs, triangles, functions, logarithms, and trig.</p>
+        </div>
+        <div class="sub-meta"><span>Algebra 1 • Geometry • Algebra 2</span><span>→</span></div>
+      </button>
+
+      <button class="subject-card sub-sci" type="button" data-subject="Science">
+        <div>
+          <div class="sub-icon">⚛</div>
+          <h3>Science</h3>
+          <p>Mechanics, circuits, atomic structure, bonding, cells, and genetics.</p>
+        </div>
+        <div class="sub-meta"><span>Physics • Chemistry • Biology</span><span>→</span></div>
+      </button>
+
+      <button class="subject-card sub-soc" type="button" data-subject="Social Studies">
+        <div>
+          <div class="sub-icon">🌐</div>
+          <h3>Social Studies</h3>
+          <p>World history, U.S. government, civic foundations, and economics.</p>
+        </div>
+        <div class="sub-meta"><span>Global • U.S. • Econ • Gov</span><span>→</span></div>
+      </button>
+
+      <button class="subject-card sub-ela" type="button" data-subject="English">
+        <div>
+          <div class="sub-icon">Aa</div>
+          <h3>English (ELA)</h3>
+          <p>Rhetorical devices, tone, claim analysis, and grammar precision.</p>
+        </div>
+        <div class="sub-meta"><span>Start instantly</span><span>▶</span></div>
+      </button>
+    </section>
+
+    <!-- Dynamic Topic Picker -->
+    <section id="topicDrawer" class="hidden">
+      <div class="drawer-top">
+        <div>
+          <h3 id="drawerTitle">Select a Track</h3>
+          <span id="drawerSub">Pick a course to start your 5-round match.</span>
+        </div>
+        <button class="btn-ghost" type="button" id="closeDrawerBtn">Close</button>
+      </div>
+      <div class="topic-grid" id="topicGrid"></div>
+    </section>
+
+    <section class="info-strip">
+      <div class="info-box">
+        <b>1. Answer Under Pressure</b>
+        <span>Each round gives you a Regents-style question with a countdown timer. Correct answers keep friction high (μ = 0.85).</span>
+      </div>
+      <div class="info-box">
+        <b>2. React &amp; Brake</b>
+        <span>Wait for the road barrier to flash red, then tap Brake or press Space. Stopping distance uses real physics.</span>
+      </div>
+      <div class="info-box">
+        <b>3. Share Room Codes</b>
+        <span>Send a link with the same 4-letter code so friends or students get the exact same 5-question match.</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    BrakeLine Regents • Runs directly in your browser • No account or app install required
+  </footer>
+</div>
+
+<!-- ================= GAME HUD ================= -->
+<div id="gameView" class="hidden">
+  <div class="hud-bar">
+    <div class="hud-left">
+      <button class="btn-ghost" type="button" id="exitGameBtn">← Subjects</button>
+      <div class="hud-pill" id="hudTopic">Math • Geometry</div>
+      <div class="hud-pill" id="hudRound">R1 / 5</div>
+      <div class="hud-pill grip-dry" id="hudGrip">DRY • μ=0.85</div>
+    </div>
     <div class="hud-pill" id="hudScore">0 PTS</div>
   </div>
 
-  <!-- Question Phase -->
-  <div id="questionWrap" class="hidden interactive" style="padding: 0 12px 16px; margin-top: auto;">
-    <div id="questionPanel">
+  <!-- Question -->
+  <div id="questionWrap" class="hidden">
+    <div class="q-card">
       <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="q-meta">
+        <span id="qMetaTrack">TRACK</span>
+        <span id="qMetaNum">QUESTION 1 OF 5</span>
+      </div>
       <div class="q-text" id="qText"></div>
-      <div id="svgBox"></div>
       <div class="answers-grid" id="answersGrid"></div>
     </div>
   </div>
 
+  <!-- Brake Controls -->
+  <div id="brakeZone" class="hidden">
+    <div id="statusCallout">WAIT FOR RED BARRIER...</div>
+    <button id="brakeBtn" type="button">STANDBY...</button>
+  </div>
+
   <!-- Round Summary -->
-  <div id="roundToast" class="hidden interactive">
-    <div id="rtLabel" style="font-size:13px; font-weight:800; color:var(--muted);">ROUND RESULT</div>
+  <div id="roundToast" class="modal-card hidden">
+    <div id="rtLabel" style="font-size:12px; font-weight:800; color:var(--muted);">ROUND RESULT</div>
     <div class="big-stat" id="rtMain">+0 PTS</div>
-    <div id="rtSub" style="font-size:14px; font-weight:700; margin-bottom:6px;"></div>
+    <div id="rtSub" style="font-size:14px; font-weight:700; margin-bottom:4px;"></div>
     <div class="grid-2">
       <div class="mini-box">Reaction Time<b id="rtMs">-</b></div>
       <div class="mini-box">Reaction Dist<b id="rtReactD">-</b></div>
@@ -197,38 +498,14 @@
     </div>
     <button class="btn-primary" id="nextRoundBtn" type="button">NEXT ROUND</button>
   </div>
-</div>
 
-<!-- Brake Controls -->
-<div id="brakeZone" class="hidden interactive">
-  <div id="statusCallout">WAIT FOR RED BARRIER...</div>
-  <button id="brakeBtn" type="button">HOLD / TAP BRAKE</button>
-</div>
-
-<!-- Title Overlay -->
-<div id="titleOverlay" class="overlay">
-  <div class="card">
-    <h1>BrakeLine: Regents Crunch</h1>
-    <div class="subtitle">5-round 3D night-rain braking &amp; formula duel. Same code = identical match.</div>
-    <div id="challengeBanner" class="banner hidden"></div>
-    <label for="codeInput">4-Letter Room Code</label>
-    <input id="codeInput" maxlength="4" placeholder="GEOM" autocomplete="off" spellcheck="false">
-    <label>Question Pack</label>
-    <div class="pack-row">
-      <button class="pack-btn active" type="button" data-pack="Mixed">Mixed</button>
-      <button class="pack-btn" type="button" data-pack="Geometry">Geometry</button>
-      <button class="pack-btn" type="button" data-pack="Circuits">Circuits</button>
+  <!-- Final Results -->
+  <div id="resultsCard" class="modal-card hidden">
+    <div style="font-size:12px; color:var(--muted); font-weight:800; letter-spacing:0.6px;">
+      MATCH COMPLETE • <span id="resTrack"></span> • CODE <span id="resCode"></span>
     </div>
-    <button class="btn-primary" id="playBtn" type="button">PLAY MATCH</button>
-  </div>
-</div>
-
-<!-- Results Overlay -->
-<div id="resultsOverlay" class="overlay hidden">
-  <div class="card" style="text-align:center;">
-    <div style="font-size:12px; color:var(--muted); font-weight:800; letter-spacing:1px;">MATCH COMPLETE • CODE <span id="resCode"></span></div>
-    <div class="big-stat" id="resScore" style="font-size:44px; color:var(--accent);">0</div>
-    <div id="resTargetMsg" style="font-size:13px; font-weight:700; margin-bottom:10px;"></div>
+    <div class="big-stat" id="resScore" style="font-size:42px; color:var(--accent);">0 PTS</div>
+    <div id="resTargetMsg" style="font-size:13px; font-weight:700; margin-bottom:8px;"></div>
     <div class="grid-2">
       <div class="mini-box">Avg Reaction<b id="resAvgMs">-</b></div>
       <div class="mini-box">Closest Stop<b id="resClosest">-</b></div>
@@ -236,16 +513,128 @@
     <button class="btn-primary" id="copyBtn" type="button">COPY CHALLENGE LINK</button>
     <button class="btn-secondary" id="reviewBtn" type="button">MISTAKE REVIEW (0)</button>
     <div id="mistakeList" class="hidden"></div>
-    <button class="btn-secondary" id="playAgainBtn" type="button">PLAY AGAIN</button>
+    <button class="btn-secondary" id="playAgainBtn" type="button">PLAY SAME TRACK</button>
+    <button class="btn-secondary" id="backHomeBtn" type="button">CHOOSE ANOTHER SUBJECT</button>
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
   'use strict';
 
-  // --- Deterministic PRNG (mulberry32) ---
+  // --- Subject Tree ---
+  const SUBJECTS = {
+    Math: [
+      { id: 'algebra1', name: 'Algebra 1', desc: 'Linear equations, quadratics, systems & slope' },
+      { id: 'geometry', name: 'Geometry', desc: 'Angles, triangles, similarity & Pythagorean theorem' },
+      { id: 'algebra2', name: 'Algebra 2', desc: 'Logs, exponentials, polynomials & unit circle' }
+    ],
+    Science: [
+      { id: 'physics', name: 'Physics', desc: 'Kinematics, Newton’s laws, energy & Ohm’s law' },
+      { id: 'chemistry', name: 'Chemistry', desc: 'Atomic structure, bonding, moles & gas laws' },
+      { id: 'biology', name: 'Biology', desc: 'Cells, DNA/RNA, mitosis & ecosystems' }
+    ],
+    'Social Studies': [
+      { id: 'global', name: 'Global History', desc: 'Revolutions, empires, Cold War & turning points' },
+      { id: 'us', name: 'U.S. History', desc: 'Constitution, Civil War, amendments & Supreme Court' },
+      { id: 'economics', name: 'Economics', desc: 'Supply & demand, GDP, inflation & Fed policy' },
+      { id: 'government', name: 'Government', desc: 'Checks & balances, federalism & civic participation' }
+    ]
+  };
+
+  // --- Question Bank (Regents-focused) ---
+  const BANK = {
+    algebra1: [
+      { q: 'Solve for x: 3x − 7 = 14', a: 'x = 7', d: ['x = 5', 'x = 21', 'x = 3'], s: '3x = 21 → x = 7' },
+      { q: 'What is the slope of the line y = −4x + 9?', a: '−4', d: ['9', '4', '−9'], s: 'In y = mx + b, slope m = −4.' },
+      { q: 'Factor: x² − 9', a: '(x − 3)(x + 3)', d: ['(x − 3)²', '(x + 9)(x − 1)', '(x − 9)(x + 1)'], s: 'Difference of squares: a² − b² = (a − b)(a + b).' },
+      { q: 'If f(x) = 2x + 5, what is f(4)?', a: '13', d: ['11', '9', '18'], s: 'f(4) = 2(4) + 5 = 13.' },
+      { q: 'What is the y-intercept of 2x + y = 8?', a: '(0, 8)', d: ['(0, 4)', '(8, 0)', '(0, 2)'], s: 'Set x = 0 → y = 8.' },
+      { q: 'Solve: 2(x + 3) = 16', a: 'x = 5', d: ['x = 6.5', 'x = 8', 'x = 11'], s: 'x + 3 = 8 → x = 5.' }
+    ],
+    geometry: [
+      { q: 'Two angles of a triangle are 52° and 68°. Find the third angle.', a: '60°', d: ['50°', '70°', '120°'], s: '180° − (52° + 68°) = 60°.' },
+      { q: 'Right triangle legs are 6 and 8. What is the hypotenuse?', a: '10', d: ['12', '14', '9'], s: '√(6² + 8²) = √100 = 10.' },
+      { q: 'What is the supplement of a 115° angle?', a: '65°', d: ['75°', '55°', '245°'], s: '180° − 115° = 65°.' },
+      { q: 'Sum of interior angles of a pentagon (5 sides)?', a: '540°', d: ['360°', '720°', '180°'], s: '(n − 2) × 180° = 3 × 180° = 540°.' },
+      { q: 'If a circle has radius 5, what is its circumference?', a: '10π', d: ['25π', '5π', '20π'], s: 'C = 2πr = 2π(5) = 10π.' },
+      { q: 'Which transformation preserves size and shape?', a: 'Rotation', d: ['Dilation (k=2)', 'Vertical stretch', 'Shear'], s: 'Rigid motions (translation, reflection, rotation) preserve congruence.' }
+    ],
+    algebra2: [
+      { q: 'Evaluate: log₂(32)', a: '5', d: ['4', '6', '16'], s: '2⁵ = 32, so log₂(32) = 5.' },
+      { q: 'Simplify: i² (imaginary unit)', a: '−1', d: ['1', 'i', '−i'], s: 'By definition, i = √(−1), so i² = −1.' },
+      { q: 'What is the exact value of sin(30°)?', a: '1/2', d: ['√3/2', '√2/2', '1'], s: 'On the unit circle, sin(30°) = 1/2.' },
+      { q: 'Solve: 4ˣ = 64', a: 'x = 3', d: ['x = 4', 'x = 16', 'x = 2'], s: '4³ = 64 → x = 3.' },
+      { q: 'What is the degree of P(x) = 3x⁴ − 2x² + 7?', a: '4', d: ['3', '2', '7'], s: 'Degree is the highest exponent of x: 4.' },
+      { q: 'If a population doubles every year, it follows what model?', a: 'Exponential', d: ['Linear', 'Quadratic', 'Logarithmic'], s: 'Constant percent/factor growth is exponential.' }
+    ],
+    physics: [
+      { q: 'Ohm’s Law: A 12V battery drives 3A of current. Find R.', a: '4 Ω', d: ['36 Ω', '9 Ω', '0.25 Ω'], s: 'R = V / I = 12 / 3 = 4 Ω.' },
+      { q: 'Newton’s 2nd Law: A 5 kg mass accelerates at 4 m/s². Net force?', a: '20 N', d: ['9 N', '1.25 N', '25 N'], s: 'F = ma = 5 × 4 = 20 N.' },
+      { q: 'A car travels 120 m in 6 s at constant speed. Velocity?', a: '20 m/s', d: ['12 m/s', '720 m/s', '60 m/s'], s: 'v = d / t = 120 / 6 = 20 m/s.' },
+      { q: 'Which quantity is a vector?', a: 'Velocity', d: ['Speed', 'Mass', 'Temperature'], s: 'Velocity has both magnitude and direction.' },
+      { q: 'What happens to kinetic energy if speed doubles?', a: 'Quadruples (4×)', d: ['Doubles (2×)', 'Halves (0.5×)', 'Stays same'], s: 'KE = ½mv², so (2v)² gives 4× KE.' },
+      { q: 'Unit of electrical power?', a: 'Watt (W)', d: ['Joule (J)', 'Volt (V)', 'Ohm (Ω)'], s: 'Power P = VI is measured in Watts.' }
+    ],
+    chemistry: [
+      { q: 'What subatomic particle determines an element’s atomic number?', a: 'Protons', d: ['Neutrons', 'Electrons', 'Photons'], s: 'Atomic number = number of protons.' },
+      { q: 'A pH value of 3 indicates what type of solution?', a: 'Acidic', d: ['Basic', 'Neutral', 'Supersaturated'], s: 'pH < 7 is acidic; pH = 7 is neutral; pH > 7 is basic.' },
+      { q: 'What type of bond is formed by sharing electrons?', a: 'Covalent', d: ['Ionic', 'Metallic', 'Nuclear'], s: 'Covalent bonds share valence electrons.' },
+      { q: 'At constant temperature, if volume decreases, gas pressure…', a: 'Increases', d: ['Decreases', 'Stays the same', 'Drops to zero'], s: 'Boyle’s Law: P and V are inversely proportional.' },
+      { q: 'Which element is a noble gas?', a: 'Neon (Ne)', d: ['Sodium (Na)', 'Chlorine (Cl)', 'Oxygen (O)'], s: 'Group 18 elements (He, Ne, Ar…) are noble gases.' },
+      { q: 'How many valence electrons does Carbon (C) have?', a: '4', d: ['2', '6', '8'], s: 'Carbon is in Group 14 → 4 valence electrons.' }
+    ],
+    biology: [
+      { q: 'Which organelle is the site of cellular respiration (ATP)?', a: 'Mitochondria', d: ['Ribosome', 'Chloroplast', 'Vacuole'], s: 'Mitochondria convert glucose into ATP.' },
+      { q: 'In DNA, Adenine (A) always pairs with…', a: 'Thymine (T)', d: ['Cytosine (C)', 'Guanine (G)', 'Uracil (U)'], s: 'DNA base pairing: A–T and C–G.' },
+      { q: 'Mitosis produces how many identical daughter cells?', a: '2', d: ['4', '1', '8'], s: 'Mitosis = 2 genetically identical diploid cells.' },
+      { q: 'Which molecule carries oxygen in red blood cells?', a: 'Hemoglobin', d: ['Insulin', 'Glucose', 'Starch'], s: 'Hemoglobin binds and transports oxygen.' },
+      { q: 'Process by which plants convert light energy to glucose?', a: 'Photosynthesis', d: ['Osmosis', 'Fermentation', 'Diffusion'], s: 'Occurs in chloroplasts using CO₂, H₂O, and light.' },
+      { q: 'Movement of water across a semipermeable membrane?', a: 'Osmosis', d: ['Active transport', 'Mitosis', 'Translation'], s: 'Osmosis is passive diffusion of water.' }
+    ],
+    global: [
+      { q: 'Which event sparked the Industrial Revolution in Britain?', a: 'Agricultural Revolution & coal', d: ['Fall of Berlin Wall', 'Treaty of Versailles', 'Boxer Rebellion'], s: 'Surplus food, labor, and coal/iron fueled industrialization.' },
+      { q: 'The Magna Carta (1215) primarily aimed to…', a: 'Limit the king’s power', d: ['End feudalism globally', 'Start the Crusades', 'Create the EU'], s: 'It established that the monarch is subject to law.' },
+      { q: 'Which document ended World War I in 1919?', a: 'Treaty of Versailles', d: ['Treaty of Paris', 'Magna Carta', 'Yalta Agreement'], s: 'Signed in 1919, placing blame and reparations on Germany.' },
+      { q: 'The Cold War was primarily a rivalry between…', a: 'U.S. and Soviet Union', d: ['France and Britain', 'China and Japan', 'Spain and Portugal'], s: 'Capitalist democracy (U.S.) vs. communist state (USSR).' },
+      { q: 'What was a major cause of the French Revolution (1789)?', a: 'Social inequality & debt', d: ['Discovery of gold', 'Space Race', 'Industrial surplus'], s: 'The Third Estate bore heavy taxes while nobility paid little.' },
+      { q: 'The Columbian Exchange refers to global transfer of…', a: 'Crops, animals & diseases', d: ['Paper money only', 'Steam engines', 'Internet data'], s: 'Linked the Americas, Europe, and Africa after 1492.' }
+    ],
+    us: [
+      { q: 'What are the first ten amendments to the U.S. Constitution called?', a: 'Bill of Rights', d: ['Federalist Papers', 'Articles of Confederation', 'Magna Carta'], s: 'Ratified in 1791 to protect individual liberties.' },
+      { q: 'Which Supreme Court case ended racial segregation in public schools?', a: 'Brown v. Board of Education', d: ['Plessy v. Ferguson', 'Miranda v. Arizona', 'Marbury v. Madison'], s: 'Decided in 1954; overturned “separate but equal.”' },
+      { q: 'The Emancipation Proclamation (1863) was issued by…', a: 'Abraham Lincoln', d: ['George Washington', 'Andrew Jackson', 'FDR'], s: 'Declared enslaved people in rebellious states free.' },
+      { q: 'Which amendment gave women the right to vote?', a: '19th Amendment', d: ['13th Amendment', '15th Amendment', '21st Amendment'], s: 'Ratified in 1920.' },
+      { q: 'What did the New Deal aim to address?', a: 'The Great Depression', d: ['War of 1812', 'Cold War', 'Cuban Missile Crisis'], s: 'FDR’s programs focused on Relief, Recovery, and Reform.' },
+      { q: 'Marbury v. Madison established what principle?', a: 'Judicial Review', d: ['Popular Sovereignty', 'Manifest Destiny', 'Neutrality'], s: 'Allows courts to strike down unconstitutional laws.' }
+    ],
+    economics: [
+      { q: 'If demand rises and supply stays constant, equilibrium price…', a: 'Increases', d: ['Decreases', 'Stays zero', 'Becomes negative'], s: 'Higher demand pushes price upward.' },
+      { q: 'What does GDP measure?', a: 'Total goods/services produced', d: ['National debt only', 'Stock market volume', 'Tax rates'], s: 'Gross Domestic Product measures domestic economic output.' },
+      { q: 'A sustained general rise in prices over time is called…', a: 'Inflation', d: ['Deflation', 'Tariff', 'Subsidy'], s: 'Inflation reduces the purchasing power of money.' },
+      { q: 'The cost of the next best alternative given up is…', a: 'Opportunity cost', d: ['Fixed cost', 'Gross profit', 'Capital gain'], s: 'Core concept of scarcity and trade-offs.' },
+      { q: 'Which institution sets U.S. monetary policy (interest rates)?', a: 'Federal Reserve', d: ['Supreme Court', 'Department of State', 'NASA'], s: 'The Fed manages interest rates and money supply.' },
+      { q: 'A tax placed on imported goods is a…', a: 'Tariff', d: ['Dividend', 'Bond', 'Quota'], s: 'Tariffs raise prices on foreign imports.' }
+    ],
+    government: [
+      { q: 'Division of power between federal and state governments?', a: 'Federalism', d: ['Monarchy', 'Unitary rule', 'Anarchy'], s: 'Both levels share and divide constitutional powers.' },
+      { q: 'Which branch of U.S. government has the power to pass laws?', a: 'Legislative', d: ['Executive', 'Judicial', 'Cabinet'], s: 'Congress (House & Senate) makes federal law.' },
+      { q: 'The President vetoing a bill is an example of…', a: 'Checks and balances', d: ['Judicial review', 'Electoral college', 'Redistricting'], s: 'Prevents any single branch from dominating.' },
+      { q: 'Which branch interprets the Constitution?', a: 'Judicial', d: ['Legislative', 'Executive', 'Senate'], s: 'Led by the U.S. Supreme Court.' },
+      { q: 'The First Amendment protects freedom of…', a: 'Speech, press & religion', d: ['Interstate trade', 'Coining money', 'Declaring war'], s: 'Also protects peaceful assembly and petition.' },
+      { q: 'Who is Commander-in-Chief of the U.S. Armed Forces?', a: 'The President', d: ['Speaker of the House', 'Chief Justice', 'Secretary of State'], s: 'Granted to the Executive branch by Article II.' }
+    ],
+    ela: [
+      { q: '“The wind whispered through the trees” is an example of:', a: 'Personification', d: ['Simile', 'Alliteration', 'Oxymoron'], s: 'Giving human qualities (“whispered”) to something non-human.' },
+      { q: 'An author’s attitude toward a subject is called:', a: 'Tone', d: ['Plot', 'Setting', 'Resolution'], s: 'Tone is conveyed through word choice and style.' },
+      { q: 'A comparison using “like” or “as” is a:', a: 'Simile', d: ['Metaphor', 'Hyperbole', 'Irony'], s: 'Example: “fast as lightning.”' },
+      { q: 'Which sentence uses the correct homophone?', a: 'Their team won the match.', d: ['There team won the match.', 'They’re team won the match.', 'Their going to win.'], s: '“Their” shows possession.' },
+      { q: 'What is the main purpose of a thesis statement?', a: 'State the central claim', d: ['List every citation', 'Provide a dictionary definition', 'End the essay'], s: 'Guides the reader on the essay’s argument.' },
+      { q: 'Extreme exaggeration used for emphasis is:', a: 'Hyperbole', d: ['Allusion', 'Foreshadowing', 'Onomatopoeia'], s: 'Example: “I waited a million years.”' }
+    ]
+  };
+
+  // --- Deterministic PRNG ---
   function hashCode(str) {
     let h = 2166136261 >>> 0;
     for (let i = 0; i < str.length; i++) {
@@ -269,201 +658,191 @@
     return s;
   }
 
-  // --- URL Challenge Params ---
+  // --- URL Params ---
   const params = new URLSearchParams(window.location.search);
   const urlCode = (params.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const urlTrack = (params.get('track') || '').toLowerCase();
   const urlBeat = params.get('beat') ? parseInt(params.get('beat'), 10) : null;
 
   const codeInput = document.getElementById('codeInput');
   const challengeBanner = document.getElementById('challengeBanner');
   if (urlCode) codeInput.value = urlCode;
   if (urlBeat !== null && !isNaN(urlBeat)) {
-    challengeBanner.textContent = `Target to beat: ${urlBeat} PTS`;
+    challengeBanner.textContent = `Target to beat: ${urlBeat} PTS` + (urlTrack ? ` • ${urlTrack.toUpperCase()}` : '');
     challengeBanner.classList.remove('hidden');
   }
 
-  // --- Game State ---
-  let selectedPack = 'Mixed';
-  let roomCode = 'GEOM';
-  let roundsData = [];
+  // --- 2D Night-Rain Highway Canvas (zero external deps, always works) ---
+  const canvas = document.getElementById('roadCanvas');
+  const ctx = canvas.getContext('2d');
+  let roadOffset = 0;
+  const rain = Array.from({ length: 90 }, () => ({
+    x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.9, l: 10 + Math.random() * 14
+  }));
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
+    canvas.height = window.innerHeight * Math.min(window.devicePixelRatio || 1, 2);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  // --- State ---
+  let phase = 'site'; // site | question | wait | react | braking | result | done
+  let activeSubject = '';
+  let activeTrackId = '';
+  let activeTrackName = '';
+  let roomCode = 'RGTS';
+  let rounds = [];
   let currentRound = 0;
   let totalScore = 0;
+  let currentMu = 0.85;
+  let currentSpeed = 24;
   let reactionTimes = [];
   let closestStopCm = Infinity;
   let mistakes = [];
-  let phase = 'title'; // title | question | wait | react | braking | result | done
-
-  // Physics state (1 unit = 1 meter)
-  let carZ = 0;
-  let barrierZ = -90;
-  let currentSpeed = 24;
-  let currentMu = 0.85;
-  let flashTime = 0;
   let qTimer = null;
   let qStart = 0;
   let waitTimer = null;
-  let animStartZ = 0;
-  let animTargetZ = 0;
-  let animStartTime = 0;
-  let animDuration = 1200;
-  let activeResult = null;
+  let flashTime = 0;
+  let barrierProgress = 0; // 0 far -> 1 close
+  let brakeAnimStart = 0;
+  let brakeAnimResult = null;
 
-  // --- DOM refs ---
-  const hudRound = document.getElementById('hudRound');
-  const hudGrip = document.getElementById('hudGrip');
-  const hudScore = document.getElementById('hudScore');
-  const titleOverlay = document.getElementById('titleOverlay');
-  const resultsOverlay = document.getElementById('resultsOverlay');
-  const questionWrap = document.getElementById('questionWrap');
-  const timerFill = document.getElementById('timerFill');
-  const qText = document.getElementById('qText');
-  const svgBox = document.getElementById('svgBox');
-  const answersGrid = document.getElementById('answersGrid');
-  const brakeZone = document.getElementById('brakeZone');
-  const statusCallout = document.getElementById('statusCallout');
-  const brakeBtn = document.getElementById('brakeBtn');
-  const roundToast = document.getElementById('roundToast');
+  function renderRoad(now) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const horizon = h * 0.42;
 
-  // --- Pack buttons ---
-  document.querySelectorAll('.pack-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.pack-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedPack = btn.dataset.pack;
-    });
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#040711');
+    sky.addColorStop(1, '#0c1a36');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, horizon);
+
+    // Ground
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, horizon, w, h - horizon);
+
+    // Highway trapezoid
+    const topW = w * 0.14;
+    const botW = w * 0.92;
+    ctx.beginPath();
+    ctx.moveTo((w - topW) / 2, horizon);
+    ctx.lineTo((w + topW) / 2, horizon);
+    ctx.lineTo((w + botW) / 2, h);
+    ctx.lineTo((w - botW) / 2, h);
+    ctx.closePath();
+    const roadGrad = ctx.createLinearGradient(0, horizon, 0, h);
+    roadGrad.addColorStop(0, '#0f172a');
+    roadGrad.addColorStop(1, '#0b1222');
+    ctx.fillStyle = roadGrad;
+    ctx.fill();
+
+    // Speed factor
+    const speedFactor = (phase === 'wait' || phase === 'react') ? 0.022 : (phase === 'braking' ? 0.006 : 0.005);
+    roadOffset = (roadOffset + speedFactor) % 1;
+
+    // Lane dashes
+    ctx.strokeStyle = currentMu > 0.5 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(103, 232, 249, 0.9)';
+    ctx.lineWidth = Math.max(2, w * 0.004);
+    for (let i = 0; i < 10; i++) {
+      const t1 = ((i / 10) + roadOffset) % 1;
+      const t2 = Math.min(1, t1 + 0.055);
+      const y1 = horizon + (t1 * t1) * (h - horizon);
+      const y2 = horizon + (t2 * t2) * (h - horizon);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, y1);
+      ctx.lineTo(w / 2, y2);
+      ctx.stroke();
+    }
+
+    // Barrier during active braking rounds
+    if (phase === 'wait' || phase === 'react' || phase === 'braking' || phase === 'result') {
+      if (phase === 'wait' || phase === 'react') {
+        barrierProgress = Math.min(0.82, barrierProgress + 0.0045);
+      }
+      const p = barrierProgress;
+      const by = horizon + (p * p) * (h - horizon) * 0.85;
+      const bw = topW + p * (botW - topW) * 0.95;
+      const bh = 10 + p * 34;
+
+      ctx.fillStyle = (phase === 'react' || phase === 'braking') ? '#ef4444' : '#0284c7';
+      ctx.shadowColor = (phase === 'react' || phase === 'braking') ? '#ef4444' : '#38bdf8';
+      ctx.shadowBlur = phase === 'react' ? 28 : 10;
+      ctx.fillRect((w - bw) / 2, by - bh, bw, bh);
+      ctx.shadowBlur = 0;
+
+      // Stop line
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.fillRect((w - bw) / 2, by + 4, bw, 4);
+    }
+
+    // Rain streaks
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < rain.length; i++) {
+      const r = rain[i];
+      r.y += r.s * 0.018;
+      if (r.y > 1) { r.y = 0; r.x = Math.random(); }
+      const rx = r.x * w;
+      const ry = r.y * h;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 3, ry + r.l);
+    }
+    ctx.stroke();
+
+    // Fin
+
+      // --- Wire Controls ---
+  brakeBtn.addEventListener('pointerdown', triggerBrake);
+  document.getElementById('nextRoundBtn').addEventListener('click', () => {
+    if (currentRound < 4) {
+      currentRound++;
+      startRound();
+    } else {
+      showFinalResults();
+    }
+  });
+  document.getElementById('playAgainBtn').addEventListener('click', () => startMatch(activeSubject, activeTrackId, activeTrackName));
+  document.getElementById('reviewBtn').addEventListener('click', () => {
+    document.getElementById('mistakeList').classList.toggle('hidden');
+  });
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const base = window.location.href.split('?')[0];
+    const url = `${base}?code=${roomCode}&track=${activeTrackId}&beat=${totalScore}`;
+    const txt = `BrakeLine Regents (${activeTrackName}) — I scored ${totalScore} PTS on room ${roomCode}! Beat me: ${url}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'COPIED CHALLENGE LINK!';
+    setTimeout(() => { btn.textContent = 'COPY CHALLENGE LINK'; }, 1800);
   });
 
-  // --- Question Generator (Seeded) ---
-  function makeChoices(correct, unit, rng) {
-    const set = new Set([correct]);
-    const offsets = [2, -2, 3, -3, 4, 5, 10, -5, 6, 8];
-    while (set.size < 4) {
-      const off = offsets[Math.floor(rng() * offsets.length)];
-      const cand = Math.max(1, correct + off);
-      set.add(cand);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && (phase === 'wait' || phase === 'react')) {
+      e.preventDefault();
+      triggerBrake();
     }
-    const arr = Array.from(set).map(v => ({ val: v, label: `${v}${unit}` }));
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+  });
+
+  // Auto-launch if someone opens a shared ?track=... link
+  if (urlTrack && BANK[urlTrack]) {
+    const trackNames = {
+      algebra1: ['Math', 'Algebra 1'], geometry: ['Math', 'Geometry'], algebra2: ['Math', 'Algebra 2'],
+      physics: ['Science', 'Physics'], chemistry: ['Science', 'Chemistry'], biology: ['Science', 'Biology'],
+      global: ['Social Studies', 'Global History'], us: ['Social Studies', 'U.S. History'],
+      economics: ['Social Studies', 'Economics'], government: ['Social Studies', 'Government'],
+      ela: ['English', 'English (ELA)']
+    };
+    const [s, n] = trackNames[urlTrack] || ['Regents', urlTrack];
+    challengeBanner.textContent = `Shared Match: ${n}` + (urlBeat !== null ? ` • Beat ${urlBeat} PTS` : '');
+    challengeBanner.classList.remove('hidden');
   }
-
-  function buildGeometryQ(rng) {
-    const type = Math.floor(rng() * 3);
-    if (type === 0) {
-      const a = 35 + Math.floor(rng() * 35);
-      const b = 40 + Math.floor(rng() * 40);
-      const ans = 180 - a - b;
-      return {
-        prompt: 'Find the missing angle x in the triangle:',
-        correctLabel: `${ans}°`,
-        choices: makeChoices(ans, '°', rng),
-        step: `x = 180° − (${a}° + ${b}°) = ${ans}°`,
-        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
-          <polygon points="30,95 190,95 110,18" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
-          <text x="52" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${a}°</text>
-          <text x="148" y="88" fill="#f8fafc" font-size="14" font-weight="bold">${b}°</text>
-          <text x="103" y="42" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
-        </svg>`
-      };
-    } else if (type === 1) {
-      const a = 30 + Math.floor(rng() * 110);
-      const ans = 180 - a;
-      return {
-        prompt: 'Supplementary angles on a straight line. Find x:',
-        correctLabel: `${ans}°`,
-        choices: makeChoices(ans, '°', rng),
-        step: `x = 180° − ${a}° = ${ans}°`,
-        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
-          <line x1="20" y1="85" x2="200" y2="85" stroke="#38bdf8" stroke-width="3"/>
-          <line x1="110" y1="85" x2="155" y2="22" stroke="#f59e0b" stroke-width="3"/>
-          <text x="72" y="74" fill="#f8fafc" font-size="15" font-weight="bold">${a}°</text>
-          <text x="132" y="74" fill="#f59e0b" font-size="16" font-weight="bold">x°</text>
-        </svg>`
-      };
-    } else {
-      const triples = [[3,4,5],[6,8,10],[5,12,13],[9,12,15],[8,15,17]];
-      const [a, b, c] = triples[Math.floor(rng() * triples.length)];
-      return {
-        prompt: 'Right triangle: find hypotenuse c:',
-        correctLabel: `${c}`,
-        choices: makeChoices(c, '', rng),
-        step: `c = √(${a}² + ${b}²) = √${a*a + b*b} = ${c}`,
-        svg: `<svg viewBox="0 0 220 110" width="210" height="105">
-          <polygon points="45,92 175,92 45,22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="3"/>
-          <rect x="45" y="80" width="12" height="12" fill="none" stroke="#f8fafc" stroke-width="2"/>
-          <text x="24" y="62" fill="#f8fafc" font-size="14" font-weight="bold">${a}</text>
-          <text x="106" y="106" fill="#f8fafc" font-size="14" font-weight="bold">${b}</text>
-          <text x="118" y="50" fill="#f59e0b" font-size="16" font-weight="bold">c = ?</text>
-        </svg>`
-      };
-    }
-  }
-
-  function buildCircuitQ(rng) {
-    const mode = Math.floor(rng() * 3);
-    const I = 2 + Math.floor(rng() * 5);
-    const R = 3 + Math.floor(rng() * 8);
-    const V = I * R;
-    const circuitSvg = (vLbl, iLbl, rLbl) => `<svg viewBox="0 0 220 110" width="210" height="105">
-      <rect x="40" y="20" width="140" height="70" fill="none" stroke="#38bdf8" stroke-width="3" rx="6"/>
-      <rect x="16" y="42" width="48" height="26" fill="#050811" stroke="#22c55e" stroke-width="2" rx="4"/>
-      <text x="40" y="59" text-anchor="middle" fill="#bbf7d0" font-size="12" font-weight="bold">${vLbl}</text>
-      <rect x="82" y="8" width="56" height="24" fill="#050811" stroke="#f59e0b" stroke-width="2" rx="4"/>
-      <text x="110" y="24" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="bold">${rLbl}</text>
-      <text x="110" y="80" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="bold">I = ${iLbl}</text>
-    </svg>`;
-
-    if (mode === 0) {
-      return {
-        prompt: "Ohm's Law (V = I × R). Find Voltage V:",
-        correctLabel: `${V}V`,
-        choices: makeChoices(V, 'V', rng),
-        step: `V = I × R = ${I}A × ${R}Ω = ${V}V`,
-        svg: circuitSvg('V = ?', `${I}A`, `${R}Ω`)
-      };
-    } else if (mode === 1) {
-      return {
-        prompt: "Ohm's Law (I = V / R). Find Current I:",
-        correctLabel: `${I}A`,
-        choices: makeChoices(I, 'A', rng),
-        step: `I = V / R = ${V}V / ${R}Ω = ${I}A`,
-        svg: circuitSvg(`${V}V`, '?', `${R}Ω`)
-      };
-    } else {
-      return {
-        prompt: "Ohm's Law (R = V / I). Find Resistance R:",
-        correctLabel: `${R}Ω`,
-        choices: makeChoices(R, 'Ω', rng),
-        step: `R = V / I = ${V}V / ${I}A = ${R}Ω`,
-        svg: circuitSvg(`${V}V`, `${I}A`, 'R = ?')
-      };
-    }
-  }
-
-  function generateMatch(code, pack) {
-    const rng = mulberry32(hashCode(`${code}:${pack}`));
-    const arr = [];
-    for (let i = 0; i < 5; i++) {
-      let useGeo = pack === 'Geometry' ? true : pack === 'Circuits' ? false : (i % 2 === 0);
-      if (pack === 'Mixed' && rng() > 0.65) useGeo = !useGeo;
-      const q = useGeo ? buildGeometryQ(rng) : buildCircuitQ(rng);
-      const speed = 18 + Math.floor(rng() * 11);
-      const delayMs = 600 + Math.floor(rng() * 1200);
-      const dist = 52 + Math.floor(rng() * 28);
-      arr.push({ q, speed, delayMs, dist });
-    }
-    return arr;
-  }
-
-  // --- Three.js Scene ---
-  let scene, camera, renderer, carGroup, brakeLightMat, barrierMat, rainGeo, rainPoints;
-  let threeReady = false;
-
-  function initThree() {
-    if (typeof THREE === 'undefined') return false;
-    try {
-      const canvas = document.getElementById('gameCanvas');
-      renderer = new THREE.WebGLRenderer({ canvas, anti
+})();
+</script>
+</body>
+</html>
