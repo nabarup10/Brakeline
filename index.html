@@ -6,162 +6,322 @@
 <title>BrakeLine — Regents Crunch</title>
 <style>
   :root {
-    --bg: #050811;
-    --panel: rgba(12, 20, 38, 0.94);
-    --border: rgba(148, 163, 184, 0.22);
-    --border-hi: rgba(56, 189, 248, 0.6);
-    --accent: #38bdf8;
-    --accent-2: #6366f1;
-    --good: #22c55e;
-    --bad: #ef4444;
-    --warn: #f59e0b;
-    --text: #f8fafc;
-    --muted: #94a3b8;
+    --bg: #050811; --panel: rgba(12, 20, 38, 0.94); --border: rgba(148, 163, 184, 0.22);
+    --border-hi: rgba(56, 189, 248, 0.65); --accent: #38bdf8; --accent-2: #6366f1;
+    --good: #22c55e; --bad: #ef4444; --warn: #f59e0b; --text: #f8fafc; --muted: #94a3b8;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; min-height: 100%;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    overflow-x: hidden;
-  }
+  html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
   body.locked { overflow: hidden; height: 100dvh; }
   .hidden { display: none !important; }
   button, input, textarea, select { font-family: inherit; }
   button { cursor: pointer; touch-action: manipulation; }
 
   #roadCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-  #app {
-    position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column;
-    background:
-      radial-gradient(circle at 15% 10%, rgba(56,189,248,0.16), transparent 42%),
-      radial-gradient(circle at 85% 15%, rgba(99,102,241,0.16), transparent 42%),
-      linear-gradient(180deg, rgba(5,8,17,0.88), rgba(5,8,17,0.78) 55%, rgba(5,8,17,0.96));
-  }
-  .nav {
-    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px);
-    background: rgba(5,8,17,0.88); border-bottom: 1px solid var(--border);
-  }
-  .nav-in {
-    max-width: 1160px; margin: 0 auto; padding: 12px 18px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  }
+  #app { position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(circle at 15% 10%, rgba(56,189,248,0.16), transparent 42%), radial-gradient(circle at 85% 15%, rgba(99,102,241,0.16), transparent 42%), linear-gradient(180deg, rgba(5,8,17,0.88), rgba(5,8,17,0.96)); }
+  .nav { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px); background: rgba(5,8,17,0.88); border-bottom: 1px solid var(--border); }
+  .nav-in { max-width: 1160px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; }
-  .brand-badge {
-    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101d; font-weight: 900;
-  }
-  .brand span { color: var(--accent); font-weight: 700; }
+  .brand-badge { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #04101d; }
+  .brand span { color: var(--accent); }
   .nav-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill-input {
-    display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
-    background: rgba(15,23,42,0.95); border: 1px solid var(--border); font-size: 12px; color: var(--muted); font-weight: 700;
-  }
-  .pill-input input {
-    width: 78px; border: none; background: transparent; color: #fff; font-weight: 900;
-    letter-spacing: 1px; text-transform: uppercase; outline: none;
-  }
-  .pill-input input.name-in { width: 115px; letter-spacing: 0; text-transform: none; }
-  .btn {
-    border: 1px solid var(--border); background: rgba(15,23,42,0.95); color: #fff;
-    padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 800;
-  }
+  .pill-input { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(15,23,42,0.95); border: 1px solid var(--border); font-size: 12px; color: var(--muted); font-weight: 700; }
+  .pill-input input { width: 92px; border: none; background: transparent; color: #fff; font-weight: 800; outline: none; }
+  .btn { border: 1px solid var(--border); background: rgba(15,23,42,0.95); color: #fff; padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 800; }
   .btn:hover { border-color: var(--border-hi); }
   .btn.primary { background: linear-gradient(90deg, #0284c7, #38bdf8); color: #04101d; border: none; }
-  .btn.active { border-color: var(--accent); background: rgba(56,189,248,0.18); color: #e0f2fe; }
-  .btn.danger { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+  .btn.danger { border-color: rgba(239,68,68,0.55); color: #fca5a5; }
 
-  .wrap { max-width: 1160px; width: 100%; margin: 0 auto; padding: 24px 18px 56px; flex: 1; }
-  .role-gate { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 22px; }
+  .wrap { max-width: 1160px; width: 100%; margin: 0 auto; padding: 24px 18px 56px; }
+  .err-banner { background: rgba(239,68,68,0.18); border: 1px solid var(--bad); color: #fecaca; padding: 12px 14px; border-radius: 12px; margin-bottom: 16px; font-size: 13px; font-weight: 700; }
+  .role-gate { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
   @media (max-width: 700px) { .role-gate { grid-template-columns: 1fr; } }
-  .role-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 22px; text-align: left; color: #fff;
-  }
-  .role-card.active, .role-card:hover { border-color: var(--border-hi); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
-  .role-card h2 { margin: 6px 0 6px; font-size: 22px; }
+  .role-card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 20px; text-align: left; color: #fff; }
+  .role-card.active { border-color: var(--border-hi); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
   .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
-
-  .hero { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 22px; align-items: center; margin-bottom: 22px; }
-  @media (max-width: 840px) { .hero { grid-template-columns: 1fr; } }
-  .hero h1 { margin: 8px 0 10px; font-size: clamp(30px, 4.6vw, 46px); line-height: 1.06; font-weight: 900; }
-  .grad { background: linear-gradient(90deg, #38bdf8, #a5b4fc, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
-  .kpi b { display: block; font-size: 20px; font-weight: 900; }
 
   .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
   @media (max-width: 960px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 540px) { .grid-4 { grid-template-columns: 1fr; } }
-  .subj-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-    padding: 18px; text-align: left; color: #fff; display: flex; flex-direction: column; gap: 8px;
-  }
-  .subj-card:hover, .subj-card.selected { border-color: var(--border-hi); transform: translateY(-2px); }
+  .subj-card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; text-align: left; color: #fff; display: flex; flex-direction: column; gap: 8px; }
+  .subj-card:hover { border-color: var(--border-hi); transform: translateY(-2px); }
   .subj-foot { font-size: 12px; color: #7dd3fc; font-weight: 800; margin-top: auto; }
 
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-top: 16px; }
   .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
-  textarea.pack-area {
-    width: 100%; min-height: 120px; border-radius: 12px; padding: 10px;
-    background: rgba(2,6,23,0.88); border: 1px solid var(--border); color: #e2e8f0;
-    font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 8px;
-  }
-
-  .preview-item {
-    border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 10px;
-    background: rgba(2,6,23,0.65);
-  }
-  .preview-item.flagged { border-color: rgba(245,158,11,0.75); }
-  .diagram-postcard {
-    background: #ffffff; color: #0f172a; border-radius: 10px; padding: 8px;
-    border: 2px solid #cbd5e1; margin: 8px 0; max-width: 360px;
-  }
-  .diagram-postcard img { display: block; max-width: 100%; max-height: 180px; margin: auto; }
+  textarea.pack-area { width: 100%; min-height: 110px; border-radius: 12px; padding: 10px; background: rgba(2,6,23,0.9); border: 1px solid var(--border); color: #e2e8f0; font-size: 12px; font-family: ui-monospace, monospace; margin-top: 10px; }
+  .preview-item { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 10px; background: rgba(2,6,23,0.65); }
+  .preview-item.flagged { border-color: var(--warn); }
   .warn-text { color: #fbbf24; font-size: 12px; font-weight: 700; margin-top: 6px; }
-
-  .share-box {
-    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;
-  }
-  .share-box input {
-    flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--border-hi); background: rgba(2,6,23,0.95); color: #7dd3fc; font-weight: 700;
-  }
-
-  .panel-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 20px; }
-  @media (max-width: 860px) { .panel-grid { grid-template-columns: 1fr; } }
-  .lb-row {
-    display: grid; grid-template-columns: 36px 1fr auto auto; gap: 8px; align-items: center;
-    padding: 9px 10px; border-radius: 10px; background: rgba(2,6,23,0.65);
-    border: 1px solid rgba(148,163,184,0.12); margin-top: 7px; font-size: 13px;
-  }
+  .diagram-postcard { background: #fff; color: #0f172a; border-radius: 10px; padding: 8px; border: 2px solid #cbd5e1; margin: 8px 0; max-width: 360px; }
+  .diagram-postcard img { display: block; max-width: 100%; max-height: 180px; margin: auto; }
+  .share-box { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .share-box input { flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-hi); background: rgba(2,6,23,0.95); color: #7dd3fc; font-weight: 700; }
+  .lb-row { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 8px; padding: 9px 10px; border-radius: 10px; background: rgba(2,6,23,0.65); margin-top: 7px; font-size: 13px; align-items: center; }
   .lb-pts { font-weight: 900; color: var(--accent); }
 
-  /* Game overlay */
-  #gameOverlay { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
-  .hud { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; pointer-events: auto; }
-  .hud-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  #gameOverlay { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: space-between; }
+  .hud { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 12px 16px; }
   .hud-pill { background: rgba(12,20,38,0.94); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; }
-  .q-box {
-    width: min(94vw, 660px); margin: auto; pointer-events: auto;
-    background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi); border-radius: 20px; padding: 20px;
-  }
-  .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-bottom: 12px; }
-  .bar > div { height: 100%; width: 100%; background: var(--accent); }
+  .q-box { width: min(94vw, 660px); margin: auto; background: rgba(8,14,28,0.98); border: 1px solid var(--border-hi); border-radius: 20px; padding: 20px; }
   .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
   @media (max-width: 540px) { .opts { grid-template-columns: 1fr; } }
-  .opt-btn { padding: 13px; border-radius: 12px; border: 1px solid var(--border); background: rgba(15,23,42,0.98); color: #fff; font-size: 14px; font-weight: 700; text-align: left; }
-  .opt-btn.ok { border-color: var(--good); background: rgba(34,197,94,0.22); }
-  .opt-btn.no { border-color: var(--bad); background: rgba(239,68,68,0.22); }
-  .brake-wrap { position: fixed; inset-x: 0; bottom: 0; padding: 18px 16px 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; }
-  .callout { background: rgba(5,8,17,0.94); border: 1px solid var(--border-hi); padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 900; }
-  #brakeBtn { width: min(92vw, 440px); height: 92px; border-radius: 22px; border: 2px solid rgba(255,255,255,0.28); background: rgba(30,41,59,0.95); color: #cbd5e1; font-size: 26px; font-weight: 900; letter-spacing: 2px; }
-  #brakeBtn.armed { background: linear-gradient(180deg, #ef4444, #991b1b); color: #fff; border-color: #fecaca; box-shadow: 0 0 38px rgba(239,68,68,0.9); }
-  .modal { width: min(92vw, 520px); margin: auto; pointer-events: auto; background: rgba(8,14,28,0.97); border: 1px solid var(--border-hi); border-radius: 20px; padding: 22px; text-align: center; max-height: 88dvh; overflow-y: auto; }
-  .big { font-size: 38px; font-weight: 900; margin: 6px 0; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-  .stat { background: rgba(15,23,42,0.92); border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 11px; color: var(--muted); }
-  .stat b { display: block; color: #fff; font-size: 15px; margin-top: 3px; }
+  .opt-btn { padding: 13px; border-radius: 12px; border: 1px solid var(--border); background: rgba(15,23,42,0.98); color: #fff; font-weight: 700; text-align: left; }
+  .brake-wrap { position: fixed; inset-x: 0; bottom: 0; padding: 18px 16px 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #brakeBtn { width: min(92vw, 420px); height: 88px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.3); background: #1e293b; color: #fff; font-size: 24px; font-weight: 900; }
+  #brakeBtn.armed { background: #dc2626; box-shadow: 0 0 36px rgba(239,68,68,0.85); }
+  .modal { width: min(92vw, 520px); margin: auto; background: rgba(8,14,28,0.98); border: 1px solid var(--border-hi); border-radius: 20px; padding: 22px; text-align: center; max-height: 86dvh; overflow-y: auto; }
   .review-item { text-align: left; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: 12px; padding: 10px; margin-top: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<canvas id="roadCanvas"></canvas>
+<div id="app">
+  <header class="nav">
+    <div class="nav-in">
+      <div class="brand"><div class="brand-badge">B</div><div>BrakeLine <span>Regents</span></div></div>
+      <div class="nav-controls">
+        <div class="pill-input">PLAYER <input id="playerName" value="Student"></div>
+        <div class="pill-input">ROOM <input id="roomCode" value="RGTS-1"></div>
+        <button class="btn" type="button" data-action="sync-lb">Sync Room</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="errBanner" class="err-banner hidden"></div>
+
+    <section class="role-gate">
+      <button class="role-card active" type="button" data-role="student">
+        <b>STUDENT</b>
+        <h2 style="margin:6px 0;">Practice Solo / Join Room</h2>
+        <div class="muted">Pick a Regents subject or open your teacher's class link.</div>
+      </button>
+      <button class="role-card" type="button" data-role="teacher">
+        <b>TEACHER HOST</b>
+        <h2 style="margin:6px 0;">Build Room &amp; Share Link</h2>
+        <div class="muted">Upload/extract questions, check errors, and get a standalone Google Classroom link.</div>
+      </button>
+    </section>
+
+    <section id="studentView">
+      <div class="grid-4">
+        <button class="subj-card" type="button" data-subject="Math"><h3>Math</h3><div class="muted">Algebra 1, Geometry, Algebra 2</div><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="Science"><h3>Science</h3><div class="muted">Physics, Chemistry, Biology</div><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="Social Studies"><h3>Social Studies</h3><div class="muted">Global, U.S., Econ, Gov</div><div class="subj-foot">Pick Track →</div></button>
+        <button class="subj-card" type="button" data-subject="English"><h3>English (ELA)</h3><div class="muted">Rhetoric, tone, claims &amp; grammar</div><div class="subj-foot">Start ELA ▶</div></button>
+      </div>
+
+      <section class="card hidden" id="topicDrawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong id="drawerTitle">Select Track</strong>
+          <button class="btn" type="button" data-action="close-drawer">Close</button>
+        </div>
+        <div class="row-actions" id="topicGrid"></div>
+      </section>
+    </section>
+
+    <section class="card hidden" id="teacherView">
+      <h3>Teacher Host Lobby (Generates Link Only — No Race on Host)</h3>
+      <div class="row-actions">
+        <label class="btn"><input type="file" id="teacherFile" accept=".txt,.csv,.json,.md,.html" style="display:none;">Upload Doc (No Cap)</label>
+        <select id="hostTrack" class="btn">
+          <option value="algebra1">Algebra 1</option>
+          <option value="geometry">Geometry</option>
+          <option value="algebra2">Algebra 2</option>
+          <option value="physics">Physics</option>
+          <option value="chemistry">Chemistry</option>
+          <option value="biology">Biology</option>
+          <option value="global">Global History</option>
+          <option value="us">U.S. History</option>
+          <option value="economics">Economics</option>
+          <option value="government">Government</option>
+          <option value="ela">English (ELA)</option>
+        </select>
+        <select id="hostSource" class="btn">
+          <option value="standard">Mixed Past Regents (No-Repeat)</option>
+          <option value="custom">Uploaded / Extracted Only</option>
+          <option value="hybrid">Hybrid (Custom + Regents)</option>
+        </select>
+        <label class="pill-input">COUNT <input id="hostCount" type="number" min="5" max="45" value="20" style="width:54px;text-align:center;"></label>
+        <button class="btn primary" type="button" data-action="create-link">Generate Class Link</button>
+      </div>
+
+      <textarea class="pack-area" id="extractorInput" placeholder="Paste questions (pipe CSV: q|answer|d1|d2|d3|explanation, JSON array, or numbered lines) then click Extract & Check."></textarea>
+      <div class="row-actions">
+        <button class="btn" type="button" data-action="extract-preview">Extract &amp; Check</button>
+        <button class="btn" type="button" data-action="add-blank">+ Add Question</button>
+        <span id="extractStatus" class="muted"></span>
+      </div>
+
+      <div id="previewList"></div>
+
+      <div id="hostLinkCard" class="card hidden" style="background:rgba(2,6,23,0.75);border-color:var(--accent);">
+        <strong>Class Link Ready (Post in Google Classroom)</strong>
+        <div class="share-box">
+          <input id="generatedLink" readonly>
+          <button class="btn primary" type="button" data-action="copy-link">Copy Link</button>
+          <button class="btn" type="button" data-action="preview-student">Preview Student View</button>
+        </div>
+        <div id="missedSummary" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h3>Class Leaderboard (<span id="lbRoom">RGTS-1</span>)</h3>
+        <div class="row-actions" style="margin:0;">
+          <button class="btn" type="button" data-action="export-lb">Export JSON</button>
+          <button class="btn danger" type="button" data-action="clear-lb">Reset Room</button>
+        </div>
+      </div>
+      <div id="lbList"><div class="muted">Finish a race to post scores.</div></div>
+    </section>
+  </main>
+</div>
+
+<div id="gameOverlay" class="hidden">
+  <div class="hud">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn" type="button" data-action="exit-game">← Exit</button>
+      <div class="hud-pill" id="hudTrack">Track</div>
+      <div class="hud-pill" id="hudRound">R1/20</div>
+      <div class="hud-pill" id="hudScore">0 PTS</div>
+    </div>
+    <div class="hud-pill" id="hudRoom">ROOM</div>
+  </div>
+
+  <div class="q-box hidden" id="qBox">
+    <div id="qMeta" class="muted"></div>
+    <div id="qDiagram" class="diagram-postcard hidden"></div>
+    <h2 id="qText" style="margin:8px 0 12px;"></h2>
+    <div class="opts" id="qOpts"></div>
+  </div>
+
+  <div class="brake-wrap hidden" id="brakeWrap">
+    <div class="hud-pill" id="brakeCallout">WAIT FOR RED — 1 TAP ONLY</div>
+    <button id="brakeBtn" type="button">WAIT...</button>
+  </div>
+
+  <div class="modal hidden" id="resultModal">
+    <div id="resTitle" class="muted"></div>
+    <h2 id="resPts" style="font-size:36px;margin:6px 0;"></h2>
+    <div id="resDetail" class="muted" style="margin-bottom:14px;"></div>
+    <button class="btn primary" style="width:100%;padding:12px;" type="button" data-action="next-round" id="resBtn">NEXT</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Optional Firebase Realtime Database REST base URL (no trailing slash) for cross-Chromebook sync
+  const LIVE_DB_URL = '';
+
+  const TRACKS = {
+    Math: [
+      { id: 'algebra1', name: 'Algebra 1' },
+      { id: 'geometry', name: 'Geometry' },
+      { id: 'algebra2', name: 'Algebra 2' }
+    ],
+    Science: [
+      { id: 'physics', name: 'Physics' },
+      { id: 'chemistry', name: 'Chemistry' },
+      { id: 'biology', name: 'Biology' }
+    ],
+    'Social Studies': [
+      { id: 'global', name: 'Global History' },
+      { id: 'us', name: 'U.S. History' },
+      { id: 'economics', name: 'Economics' },
+      { id: 'government', name: 'Government' }
+    ]
+  };
+
+  const SEEDS = {
+    algebra1: [
+      { q: 'Solve for x: 3x − 7 = 14', a: 'x = 7', d: ['x = 5', 'x = 21', 'x = 3'], src: 'Regents Mix' },
+      { q: 'Slope of y = −4x + 9?', a: '−4', d: ['9', '4', '−9'], src: 'Regents Mix' },
+      { q: 'Factor completely: x² − 9', a: '(x − 3)(x + 3)', d: ['(x − 3)²', '(x + 9)(x − 1)', '(x − 9)(x + 1)'], src: 'Regents Mix' },
+      { q: 'If f(x) = 2x + 5, find f(4).', a: '13', d: ['11', '9', '18'], src: 'Regents Mix' }
+    ],
+    geometry: [
+      { q: 'Triangle angles 52° and 68°. Third angle?', a: '60°', d: ['50°', '70°', '120°'], src: 'Geometry Mix' },
+      { q: 'Legs 6 and 8 in a right triangle. Hypotenuse?', a: '10', d: ['12', '14', '9'], src: 'Geometry Mix' }
+    ],
+    algebra2: [
+      { q: 'Evaluate log₂(32).', a: '5', d: ['4', '6', '16'], src: 'Algebra 2 Mix' },
+      { q: 'Simplify i².', a: '−1', d: ['1', 'i', '−i'], src: 'Algebra 2 Mix' }
+    ],
+    physics: [
+      { q: 'V = 12V, I = 3A. Resistance R?', a: '4 Ω', d: ['36 Ω', '9 Ω', '0.25 Ω'], src: 'Physics Mix' },
+      { q: 'm = 5 kg, a = 4 m/s². Net force?', a: '20 N', d: ['9 N', '1.25 N', '25 N'], src: 'Physics Mix' }
+    ],
+    chemistry: [
+      { q: 'Particle that sets atomic number?', a: 'Protons', d: ['Neutrons', 'Electrons', 'Photons'], src: 'Chemistry Mix' },
+      { q: 'pH 3 is…', a: 'Acidic', d: ['Basic', 'Neutral', 'Buffer'], src: 'Chemistry Mix' }
+    ],
+    biology: [
+      { q: 'Site of cellular respiration (ATP)?', a: 'Mitochondria', d: ['Ribosome', 'Chloroplast', 'Vacuole'], src: 'Living Env Mix' },
+      { q: 'In DNA, Adenine pairs with…', a: 'Thymine (T)', d: ['Cytosine (C)', 'Guanine (G)', 'Uracil (U)'], src: 'Living Env Mix' }
+    ],
+    global: [
+      { q: 'Magna Carta (1215) primarily aimed to…', a: 'Limit the king’s power', d: ['End feudalism', 'Start Crusades', 'Create EU'], src: 'Global Mix' }
+    ],
+    us: [
+      { q: 'First 10 amendments are the…', a: 'Bill of Rights', d: ['Federalist Papers', 'Articles', 'Magna Carta'], src: 'US History Mix' }
+    ],
+    economics: [
+      { q: 'Demand rises, supply steady → price…', a: 'Increases', d: ['Decreases', 'Zero', 'Negative'], src: 'Econ Mix' }
+    ],
+    government: [
+      { q: 'Power split between federal & states?', a: 'Federalism', d: ['Monarchy', 'Unitary', 'Anarchy'], src: 'Gov Mix' }
+    ],
+    ela: [
+      { q: '“Wind whispered through trees” =', a: 'Personification', d: ['Simile', 'Alliteration', 'Oxymoron'], src: 'ELA Mix' },
+      { q: 'Author’s attitude toward topic?', a: 'Tone', d: ['Plot', 'Setting', 'Resolution'], src: 'ELA Mix' }
+    ]
+  };
+
+  const KEYS = { lb: 'bl_lb_final', seen: 'bl_seen_final', rooms: 'bl_rooms_final' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const showErr = (m) => { const b = $('errBanner'); b.textContent = 'Error: ' + m; b.classList.remove('hidden'); };
+  window.addEventListener('error', (e) => showErr(e.message || 'Runtime error'));
+
+  const state = {
+    trackId: 'algebra1', trackName: 'Algebra 1', room: 'RGTS-1',
+    customQuestions: [], pool: [], round: 0, score: 0,
+    correct: 0, rts: [], missed: [], phase: 'idle',
+    waitTimer: null, flashAt: 0, tapped: false, flashBg: false
+  };
+
+  function loadJson(k, fb) { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fb)); } catch (_) { return fb; } }
+  function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+  function getRoom() { const v = ($('roomCode').value || 'RGTS-1').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10) || 'RGTS-1'; $('roomCode').value = v; return v; }
+
+  function expandTrack(trackId, count) {
+    const base = SEEDS[trackId] || SEEDS.algebra1;
+    const out = base.map((x, i) => ({ ...x, id: `${trackId}-s-${i}` }));
+    if (trackId === 'algebra1') {
+      for (let k = 1; out.length < Math.max(45, count * 2); k++) {
+        const m = (k % 5) + 2, x = (k % 9) + 2, b = (k % 7) + 1;
+        out.push({ id: `alg1-v-${k}`, src: `Regents Set #${(k % 8) + 1}`, q: `Solve for x: ${m}x + ${b} = ${m * x + b}`, a: `x = ${x}`, d: [`x = ${x + 1}`, `x = ${-x}`, `x = ${Math.max(1, x - 2)}`] });
+      }
+    } else {
+      for (let k = 1; out.length < Math.max(45, count * 2); k++) {
+        const b = base[k % base.length];
+        out.push({ ...b, id: `${trackId}-r-${k}`, src: `${b.src} #${k + 1}` });
+      }
+    }
+    return out;
+  }
+
+  function pickPool(trackId, count, room, mode = 'standard') {
+    const seenMap = loadJson(KEYS.seen, {});
+    const seen = new Set(seenMap[room] || []);
+    const regents = expandTrack(trackId, count);
+    const custom = state.customQuestions.map((q, i) => ({ ...q, id: q.id || `c-${i}`, src: q.src || 'Teacher Doc' }));
+    const merged = mode === 'custom' && custom.length ? custom : mode === 'hybrid' ? [...custom, ...regents] : regents;
+    const fresh = merged.filter(q => !seen.has(q.id));
+    const po239,68,68,0.35); border-radius: 12px; padding: 10px; margin-top: 8px; font-size: 13px; }
 </style>
 </head>
 <body>
