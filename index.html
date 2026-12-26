@@ -3,35 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BrakeLine Regents</title>
+<title>BrakeLine: quiz races for Regents review</title>
+<meta name="description" content="Turn review questions into a class race. Answer right, then hit the brake.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23e5233d' stroke='%2314213d' stroke-width='5'/></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&family=Barlow+Condensed:ital,wght@1,800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>window.pdfjsLib && (pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js")</script>
 <style>
-:root{color-scheme:dark;--road:#1d2025;--lane:#2a2f37;--ink:#f7f7f2;--sign:#ffd23f;--red:#e5233d}
+:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#14213d;--mut:#55607a;--line:#dde1ea;--sign:#ffc400;--red:#e5233d}
 *{box-sizing:border-box}
-body{margin:0;background:var(--road);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif}
-header,h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;font-style:italic;line-height:1.05}
-header{font-size:28px;padding:14px 16px;color:var(--sign)}
-header::after{content:"";display:block;height:8px;margin-top:10px;background:repeating-linear-gradient(45deg,var(--sign) 0 14px,#000 14px 28px)}
-h1{font-size:42px;margin:8px 0}h2{font-size:30px;margin:8px 0}
-main{max-width:640px;margin:auto;padding:8px 16px 40px}
-button,input,select,textarea{font:inherit;width:100%;padding:14px;margin:6px 0;border-radius:8px;border:2px solid #444b57;background:var(--lane);color:var(--ink);text-align:left}
-button{font-weight:700;cursor:pointer}
-:focus-visible{outline:3px solid var(--sign)}
-.go{background:var(--sign);border-color:var(--sign);color:#000;text-align:center}
-.fig{background:#fff;border-radius:6px;padding:8px;margin:8px 0}.fig img{display:block;max-width:100%;margin:auto}
-.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:2px dashed #444b57}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif}
+h1,h2,.logo{font-family:'Barlow Condensed',Impact,sans-serif;font-style:italic;line-height:1.05}
+h1{font-size:clamp(40px,8vw,68px);margin:0 0 14px}h2{font-size:30px;margin:24px 0 10px}h3{margin:0 0 4px;font-size:19px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:1040px;margin:auto;padding:14px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-size:28px;color:var(--ink);text-decoration:none}
+.logo i{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px var(--ink)}
+nav{display:flex;gap:8px}
+main{max-width:640px;margin:auto;padding:8px 16px 48px;min-height:70vh}main.wide{max-width:1040px}
+button,input,select,textarea{font:inherit;width:100%;padding:13px 16px;margin:6px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left}
+button{font-weight:700;cursor:pointer}button:hover{border-color:var(--ink)}
+header button{width:auto;margin:0;padding:8px 14px;text-align:center}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.go{background:var(--ink);border-color:var(--ink);color:#fff;text-align:center}
+.hero{display:grid;gap:24px;background:var(--ink);color:#fff;border-radius:20px;padding:32px 22px;border-bottom:10px solid var(--sign)}
+.hero .go{background:var(--sign);border-color:var(--sign);color:var(--ink)}
+.cta{display:flex;flex-wrap:wrap;gap:10px}.cta button{width:auto}
+.cols{display:grid;gap:24px;margin:36px 0}
+@media(min-width:760px){.hero{grid-template-columns:1.4fr 1fr;align-items:center;padding:56px}.cols{grid-template-columns:repeat(3,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px}
+.fig{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin:8px 0}.fig img{display:block;max-width:100%;margin:auto}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .mid{text-align:center}
-#brake{width:230px;height:230px;border-radius:50%;display:block;margin:24px auto;text-align:center;font-size:36px;border:12px solid #000;touch-action:manipulation}
-#brake.hot{background:var(--red);box-shadow:0 0 70px var(--red)}
-fieldset{border:2px solid #444b57;border-radius:8px;margin:12px 0;min-width:0}.ch{display:flex;gap:8px;align-items:center}.ch [type=radio]{width:24px;height:24px;flex:none}.warn{color:var(--sign)}
+progress{width:100%;height:8px;accent-color:var(--red)}
+#brake,#demo{width:220px;height:220px;border-radius:50%;display:block;margin:16px auto;text-align:center;font-size:34px;border:12px solid #000;background:#3a4256;color:#fff;touch-action:manipulation;user-select:none}
+#brake.hot,#demo.hot{background:var(--red);box-shadow:0 0 70px var(--red)}
+fieldset{border:1px solid var(--line);background:var(--card);border-radius:12px;margin:12px 0;min-width:0}
+.ch{display:flex;gap:8px;align-items:center}.ch [type=radio]{width:24px;height:24px;flex:none}.warn{color:#9a5700}
+footer{max-width:1040px;margin:auto;padding:24px 16px;border-top:1px solid var(--line);color:var(--mut);font-size:15px}
+.toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:480px;margin:auto;background:var(--ink);color:#fff;padding:14px 18px;border-radius:10px;border-left:6px solid var(--sign)}
 </style>
 </head>
 <body>
-<header>BrakeLine Regents</header>
+<header><a class="logo" href="#" onclick="home();return false"><i></i>BrakeLine</a><nav><button onclick="solo()">Practice</button><button class="go" onclick="teacher()">Teachers</button></nav></header>
 <main></main>
+<footer><details><summary>Privacy</summary><p>No accounts. In a class race, your nickname, score and missed questions are saved to the class database, where anyone with the class link can see them. This device remembers your progress, best score and questions you've seen. Fonts and file readers load from Google and cdnjs.</p></details><p>BrakeLine is not affiliated with or endorsed by the New York State Education Department.</p></footer>
 <script>
 /* CLASS LINKS SETUP
 1. console.firebase.google.com: create a project, then a Realtime Database.
@@ -50,7 +66,9 @@ const shuffle = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v
 const load = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
 const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 let poll, custom = [];
-const show = h => { clearInterval(poll); app.innerHTML = h; scrollTo(0,0) };
+const show = h => { clearInterval(poll); app.className = ""; app.innerHTML = h; scrollTo(0,0) };
+const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","alert"); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4000) };
+const bonusFor = ms => Math.max(7, Math.min(50, Math.round(50-(ms-200)*0.043)));
 const api = async (path, body) => {
   const r = await fetch(`${DB}/rooms/${path}.json`, body && {method:"PUT", body:JSON.stringify(body)});
   if (!r.ok) throw new Error("Database error " + r.status);
@@ -151,7 +169,7 @@ async function draw(k, n){
 }
 async function practice(n){
   const k = $("#sub").value, q = await draw(k, n);
-  if (!q.length) return alert(`No question bank yet for this subject (banks/${k}.txt).`);
+  if (!q.length) return toast(`This subject isn't ready yet.`);
   start(q);
 }
 async function readFile(f){
@@ -165,6 +183,102 @@ async function readFile(f){
         const c = e.cloneNode(true);
         c.querySelectorAll("ol,ul,p,li").forEach(n => n.remove());
         return {t: c.textContent, img: [...c.querySelectorAll("img")].map(i => i.getAttribute("src"))};
+      });
+    for (const x of L) x.img = await Promise.all(x.img.map(shrink));
+    } else if (/\.pdf$/i.test(f.name)){
+      const pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer(), isEvalSupported: false}).promise; let text = "";
+      for (let n=1; n<=pdf.numPages; n++) text += (await (await pdf.getPage(n)).getTextContent()).items.map(i => i.str + (i.hasEOL ? "\n" : "")).join("") + "\n";
+      L = lines(text);
+    } else L = lines(await f.text());
+    custom = parse(L); preview();
+  } catch { $("#pre").textContent = "That file couldn't be read. Save it as .docx or .txt and try again." }
+}
+function problems(x){
+  const p = [];
+  if (!x.q.trim()) p.push("Question is empty");
+  if (x.c.some(v => !v.trim())) p.push("A choice is empty");
+  if (new Set(x.c.map(v => v.trim())).size < 4) p.push("Two choices match");
+  if (!(x.a >= 0)) p.push("Tick the correct answer");
+  if (/diagram|graph|figure|picture|shown|table/i.test(x.q) && !x.img.length) p.push("May be missing a picture");
+  return p;
+}
+function preview(){
+  $("#pre").innerHTML = `<h2>Quiz preview</h2><p>${custom.length} questions, ${custom.filter(x => problems(x).length).length} to check</p>` + custom.map((x,i) =>
+    `<fieldset data-i="${i}"><legend>Question ${i+1}</legend><textarea data-f="q" rows="3">${esc(x.q)}</textarea>` +
+    x.img.map(v => `<div class="fig"><img src="${esc(v)}" alt="Diagram"></div>`).join("") +
+    x.c.map((c,k) => `<div class="ch"><input type="radio" name="a${i}" data-f="a" value="${k}" ${x.a===k?"checked":""} aria-label="Correct answer"><input data-f="${k}" value="${esc(c)}"></div>`).join("") +
+    `<p class="warn">${problems(x).join(". ")}</p><label>Add or replace picture<input type="file" accept="image/*" data-f="pic"></label><button data-f="del">Delete question</button></fieldset>`).join("");
+}
+async function edit(ev){
+  const el = ev.target, box = el.closest("[data-i]"), f = el.dataset.f; if (!box || !f) return;
+  const i = +box.dataset.i, x = custom[i];
+  if (f=="del") { custom.splice(i,1); return preview() }
+  if (f=="pic") { x.img = [await shrink(URL.createObjectURL(el.files[0]))]; return preview() }
+  if (f=="q") x.q = el.value; else if (f=="a") x.a = +el.value; else x.c[+f] = el.value;
+  box.querySelector(".warn").textContent = problems(x).join(". ");
+}
+
+/* Screens */
+function home(){
+  show(`<section class="hero"><div><h1>Know the answer. Then hit the brake.</h1><p>Turn Regents review, or any multiple-choice lesson, into a class race. Students don't need accounts.</p>
+  <div class="cta"><button class="go" onclick="teacher()">Create a class quiz</button><button onclick="solo()">Practice solo</button></div></div>
+  <div class="mid"><button id="demo">Try it</button><p id="demoOut" aria-live="polite">Test your braking speed</p></div></section>
+  <section class="cols"><div><h3>1. Build the quiz</h3><p>Upload your own questions or pick a subject, then check them before class.</p></div>
+  <div><h3>2. Share one link</h3><p>Post it in Google Classroom. Students join from their own devices.</p></div>
+  <div><h3>3. See what to reteach</h3><p>Follow the leaderboard and the most-missed questions.</p></div></section>
+  <section><h2>Built for Regents subjects</h2><p class="chips">${SUBJ.map(x => `<span>${x[1]}</span>`).join("")}</p><p>Until a subject's question bank is ready, upload your own.</p></section>`);
+  app.className = "wide"; demo();
+}
+function demo(){
+  const b = $("#demo"), o = $("#demoOut"); let timer, t0 = 0, waiting = false;
+  b.onpointerdown = b.onkeydown = ev => {
+    if (ev.type=="keydown" && (ev.repeat || ![" ","Enter"].includes(ev.key))) return;
+    ev.preventDefault();
+    if (!waiting) { waiting = true; t0 = 0; b.textContent = "Wait"; o.textContent = "Tap when it turns red";
+      timer = setTimeout(() => { t0 = performance.now(); b.className = "hot"; b.textContent = "BRAKE!" }, rnd(1200,3000)); return }
+    clearTimeout(timer); waiting = false; b.className = ""; b.textContent = "Again";
+    const ms = Math.round(performance.now()-t0);
+    o.textContent = t0 ? `${ms} ms, worth +${bonusFor(ms)} points` : "Too early. No bonus.";
+  };
+}
+function solo(){
+  show(`<h2>Solo practice</h2><p>Your best: ${load("bl_best")||0}</p><label>Subject<select id="sub">${options()}</select></label><button onclick="practice(10)">10 questions</button><button onclick="practice(25)">25 questions</button>`);
+}
+function teacher(){
+  custom = [];
+  show(`<h2>Build your class race</h2>
+  <label>Questions<select id="src" onchange="$('#own').hidden=this.value!='own';$('#std').hidden=this.value=='own'">${options()}<option value="own">My own questions</option></select></label>
+  <div id="std"><label>How many?<input id="n" type="number" value="20" min="5" max="40"></label></div>
+  <div id="own" hidden><p>Upload Word, PDF or text. Mark answers with "Answer: B", a * or an answer key, or tick them below.</p>
+  <input type="file" accept=".docx,.pdf,.txt" onchange="readFile(this.files[0])">
+  <textarea rows="6" placeholder="Or paste your questions here" oninput="custom=parse(lines(this.value));preview()"></textarea>
+  <button onclick="navigator.clipboard.writeText(PROMPT).then(()=>this.textContent='Copied. Use it in your AI tool, then paste the result here.')">Messy document? Copy an AI prompt</button>
+  <div id="pre" oninput="edit(event)" onclick="if(event.target.dataset.f=='del')edit(event)"></div></div>
+  <button class="go" onclick="host()">Create class link</button>`);
+}
+async function host(){
+  const v = $("#src").value;
+  const quiz = v=="own" ? custom : await draw(v, Math.min(40, Math.max(5, +$("#n").value||20)));
+  if (!quiz.length) return toast(v=="own" ? "Add at least one question first." : `This subject isn't ready yet. Upload your own questions for now.`);
+  if (v=="own" && quiz.some(x => !(x.a >= 0) || !x.q.trim() || x.c.some(c => !c.trim()))) return toast("Fix the flagged questions first.");
+  if (!DB) {
+    if (quiz.some(x => x.img.length)) return toast("Quizzes with pictures can't be shared by link yet.");
+    const link = location.href.split("#")[0] + "#quiz=" + await pack(JSON.stringify(quiz));
+    return show(`<h2>Your class link</h2><input readonly value="${esc(link)}" onclick="this.select()"><button class="go" onclick="navigator.clipboard.writeText(this.previousElementSibling.value).then(()=>this.textContent='Copied ✓')">Copy link</button><p>Students can take this quiz. A class leaderboard isn't available yet.</p>`);
+  }
+  const id = [...crypto.getRandomValues(new Uint32Array(2))].map(x => x.toString(36)).join("");
+  try { await api(id+"/quiz", quiz) } catch (e) { return toast("Couldn't create the link. " + e.message) }
+  location.hash = "host=" + id;
+}
+const board = (s,n) => s.sort((a,b) => b.score-a.score).map((p,i) =>
+  `<div class="row"><span>${["🥇","🥈","🥉"][i]||i+1} ${esc(p.name)} (${+p.i}/${n})</span><b>${+p.score}</b></div>`).join("");
+const watch = f => { const t = () => f().catch(()=>{}); t(); poll = setInterval(t, 4000) };
+
+async function hostView(id){
+  const quiz = await api(id+"/quiz"); if (!quiz) return home();
+  const link = location.href.split("#")[0] + "#room=" + id;
+  show(`<h2>Your class is ready</h2><p>Post this link in Google Classroom:</p><input readonly value="${esc(link)}" onclick="this.select()">
+  <bg")].map(i => i.getAttribute("src"))};
       });
     for (const x of L) x.img = await Promise.all(x.img.map(shrink));
     } else if (/\.pdf$/i.test(f.name)){
