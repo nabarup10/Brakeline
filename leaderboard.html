@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrakeLine | Class Leaderboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .board-wrap { max-width: 980px; margin: 0 auto; padding: 48px 20px 96px; display: grid; gap: 22px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px;
+      display: grid;
+      gap: 16px;
+    }
+    .panel h1, .panel h2 { color: #fff; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .toolbar input {
+      flex: 1 1 200px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 17, 0.9);
+      color: var(--text);
+      font-size: 14px;
+    }
+    button.btn { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--blue); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+    td.rank { font-weight: 900; color: #fff; width: 64px; }
+    td.score { font-weight: 800; color: var(--blue); }
+    .missed-grid { display: grid; gap: 10px; }
+    .missed-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.08);
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      font-size: 14px;
+    }
+    .badge-count {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      font-weight: 800;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .status { min-height: 18px; font-size: 13px; color: var(--blue); }
+    .err-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+      font-size: 13px;
+    }
+    @media (max-width: 640px) {
+      th:nth-child(4), td:nth-child(4),
+      th:nth-child(5), td:nth-child(5) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo">
+      <span class="logo-icon">B</span>
+      BrakeLine
+      <span class="logo-accent">Standings</span>
+    </div>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="join.html">Join Game</a>
+      <a href="teacher.html">For Teachers</a>
+    </nav>
+  </header>
+
+  <main class="board-wrap">
+    <div id="errBanner" class="err-banner"></div>
+
+    <section class="panel">
+      <div class="hero-badge">LIVE ROOM STANDINGS</div>
+      <h1>Class Leaderboard</h1>
+      <p class="muted">Scores and missed-question counts are isolated per room code.</p>
+
+      <div class="toolbar">
+        <input id="roomFilter" type="text" maxlength="16" placeholder="Room code (e.g. SOLO or BRK-4X9Q)">
+        <button id="loadBtn" type="button" class="btn btn-primary">Load Room</button>
+        <button id="exportBtn" type="button" class="btn btn-secondary">Export JSON</button>
+        <button id="resetBtn" type="button" class="btn btn-secondary">Reset Room</button>
+      </div>
+      <div id="statusMsg" class="status"></div>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Player</th>
+              <th>Score</th>
+              <th>Accuracy</th>
+              <th>Track</th>
+            </tr>
+          </thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Most Missed Questions</h2>
+      <p class="muted">Use this breakdown to review tricky Regents concepts with your class.</p>
+      <div id="missedList" class="missed-grid"></div>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const b = document.getElementById('errBanner');
+      if (b) { b.style.display = 'block'; b.textContent = `Error: ${e.message || 'Unexpected error.'}`; }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const roomInput = document.getElementById('roomFilter');
+    const boardBody = document.getElementById('boardBody');
+    const missedList = document.getElementById('missedList');
+    const statusMsg = document.getElementById('statusMsg');
+
+    function normRoom(v) {
+      return (v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderBoard() {
+      const code = normRoom(roomInput.value) || 'SOLO';
+      roomInput.value = code;
+
+      let entries = [];
+      try { entries = JSON.parse(localStorage.getItem(`brakeline_lb_${code}`)) || []; } catch {}
+      entries.sort((a, b) => (b.score || 0) - (a.score || 0));
+
+      boardBody.innerHTML = '';
+      if (entries.length === 0) {
+        boardBody.innerHTML = `<tr><td colspan="5" class="muted">No finishes recorded for room ${escapeHtml(code)} yet.</td></tr>`;
+      } else {
+        entries.forEach((row, i) => {
+          const tr = document.createElement('tr');
+          const medal = i === 0 ? '🥇 1' : i === 1 ? '🥈 2' : i === 2 ? '🥉 3' : String(i + 1);
+          const acc = row.total ? `${row.correct}/${row.total}` : '—';
+          tr.innerHTML = `
+            <td class="rank">${medal}</td>
+            <td>${escapeHtml(row.player || 'Racer')}</td>
+            <td class="score">${Number(row.score) || 0}</td>
+            <td>${escapeHtml(acc)}</td>
+            <td>${escapeHtml(row.track || 'Regents')}</td>
+          `;
+          boardBody.appendChild(tr);
+        });
+      }
+
+      let missMap = {};
+      try { missMap = JSON.parse(localStorage.getItem(`brakeline_missed_${code}`)) || {}; } catch {}
+      const sortedMissed = Object.entries(missMap).sort((a, b) => b[1] - a[1]);
+
+      missedList.innerHTML = '';
+      if (sortedMissed.length === 0) {
+        missedList.innerHTML = `<div class="muted">No missed questions logged for room ${escapeHtml(code)}.</div>`;
+      } else {
+        sortedMissed.forEach(([prompt, count]) => {
+          const card = document.createElement('div');
+          card.className = 'missed-card';
+          card.innerHTML = `<span>${escapeHtml(prompt)}</span><span class="badge-count">${count} missed</span>`;
+          missedList.appendChild(card);
+        });
+      }
+
+      statusMsg.textContent = `Showing room ${code} (${entries.length} result${entries.length === 1 ? '' : 's'}).`;
+    }
+
+    roomInput.value = normRoom(params.get('room')) || 'SOLO';
+    renderBoard();
+
+    document.getElementById('loadBtn').addEventListener('click', renderBoard);
+    roomInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') renderBoard(); });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const code = normRoom(roomInput.value) || 'SOLO';
+      const payload = {
+        room: code,
+        exportedAt: new Date().toISOString(),
+        leaderboard: JSON.parse(localStorage.getItem(`brakeline_lb_${code}`) || '[]'),
+        mostMissed: JSON.parse(localStorage.getItem(`brakeline_missed_${code}`) || '{}')
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `brakeline-${code.toLowerCase()}-results.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      statusMsg.textContent = `Exported JSON for room ${code}.`;
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      const code = normRoom(roomInput.value) || 'SOLO';
+      localStorage.removeItem(`brakeline_lb_${code}`);
+      localStorage.removeItem(`brakeline_missed_${code}`);
+      renderBoard();
+      statusMsg.textContent = `Reset leaderboard and missed telemetry for room ${code}.`;
+    });
+  </script>
+</body>
+</html>
+          
