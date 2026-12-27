@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrakeLine | Join Game</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .join-wrap { max-width: 720px; margin: 0 auto; padding: 64px 20px 100px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px;
+      display: grid;
+      gap: 18px;
+    }
+    .panel h1 { color: #fff; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .form-grid { display: grid; gap: 16px; margin-top: 4px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 17, 0.9);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--blue); }
+    .room-preview {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.08);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+    button.btn { cursor: pointer; }
+    .status { min-height: 18px; font-size: 13px; color: #fda4af; }
+    .err-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo">
+      <span class="logo-icon">B</span>
+      BrakeLine
+      <span class="logo-accent">Join</span>
+    </div>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="join.html">Join Game</a>
+      <a href="teacher.html">For Teachers</a>
+    </nav>
+  </header>
+
+  <main class="join-wrap">
+    <section class="panel">
+      <div class="hero-badge">STUDENT RACE ENTRY</div>
+      <h1>Enter the Grid</h1>
+      <p class="muted">Enter your teacher's room code and your racer name, or pick a Regents track to start right away.</p>
+
+      <div id="errBanner" class="err-banner"></div>
+
+      <form id="joinForm" class="form-grid" novalidate>
+        <label>
+          Player Name
+          <input id="playerName" type="text" maxlength="24" placeholder="e.g. Nabarup" required>
+        </label>
+
+        <label>
+          Classroom Room Code (optional for solo practice)
+          <input id="roomCode" type="text" maxlength="16" placeholder="e.g. BRK-4X9Q">
+        </label>
+
+        <label>
+          Regents Track
+          <select id="trackSelect">
+            <option value="Algebra 1">Algebra 1</option>
+            <option value="Geometry">Geometry</option>
+            <option value="Algebra 2">Algebra 2</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Biology">Biology</option>
+            <option value="Global History">Global History</option>
+            <option value="U.S. History">U.S. History</option>
+            <option value="Economics">Economics</option>
+            <option value="Government">Government</option>
+            <option value="English (ELA)">English (ELA)</option>
+          </select>
+        </label>
+
+        <div id="roomPreview" class="room-preview"></div>
+        <div id="statusMsg" class="status"></div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Start Race →</button>
+          <a href="leaderboard.html" id="boardLink" class="btn btn-secondary">View Leaderboard</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const banner = document.getElementById('errBanner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.textContent = `Error: ${e.message || 'Something went wrong.'}`;
+      }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const playerInput = document.getElementById('playerName');
+    const roomInput = document.getElementById('roomCode');
+    const trackSelect = document.getElementById('trackSelect');
+    const roomPreview = document.getElementById('roomPreview');
+    const statusMsg = document.getElementById('statusMsg');
+    const boardLink = document.getElementById('boardLink');
+
+    const savedName = localStorage.getItem('brakeline_last_player');
+    if (savedName) playerInput.value = savedName;
+
+    const urlRoom = (params.get('room') || '').trim().toUpperCase();
+    const urlTrack = params.get('track');
+    if (urlRoom) roomInput.value = urlRoom;
+    if (urlTrack && [...trackSelect.options].some(o => o.value === urlTrack)) {
+      trackSelect.value = urlTrack;
+    }
+
+    function normalizeRoom(val) {
+      return (val || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    }
+
+    function checkRoom() {
+      const code = normalizeRoom(roomInput.value);
+      roomInput.value = code;
+
+      boardLink.href = code
+        ? `leaderboard.html?room=${encodeURIComponent(code)}`
+        : 'leaderboard.html';
+
+      if (!code) {
+        roomPreview.style.display = 'none';
+        return;
+      }
+
+      try {
+        const raw = localStorage.getItem(`brakeline_room_${code}`);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.track && [...trackSelect.options].some(o => o.value === data.track)) {
+            trackSelect.value = data.track;
+          }
+          const qLen = Array.isArray(data.questions) ? data.questions.length : 0;
+          roomPreview.style.display = 'block';
+          roomPreview.textContent = `Room ${code} found on this device — Track: ${data.track || trackSelect.value}, Custom Questions: ${qLen}.`;
+        } else {
+          roomPreview.style.display = 'block';
+          roomPreview.textContent = `Room ${code} will use standard ${trackSelect.value} questions on this device until live sync (Supabase) is connected.`;
+        }
+      } catch {
+        roomPreview.style.display = 'none';
+      }
+    }
+
+    roomInput.addEventListener('input', checkRoom);
+    trackSelect.addEventListener('change', checkRoom);
+    checkRoom();
+
+    document.getElementById('joinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      statusMsg.textContent = '';
+
+      const player = playerInput.value.trim();
+      const room = normalizeRoom(roomInput.value) || 'SOLO';
+      const track = trackSelect.value;
+
+      if (!player) {
+        statusMsg.textContent = 'Please enter a player name before racing.';
+        playerInput.focus();
+        return;
+      }
+
+      localStorage.setItem('brakeline_last_player', player);
+      const url = new URL('game.html', window.location.href);
+      url.searchParams.set('player', player);
+      url.searchParams.set('room', room);
+      url.searchParams.set('track', track);
+      window.location.href = url.toString();
+    });
+  </script>
+</body>
+</html>
+          
