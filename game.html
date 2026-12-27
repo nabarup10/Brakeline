@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrakeLine | Race</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { overflow-x: hidden; position: relative; }
+    #roadCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .game-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+      display: grid;
+      gap: 16px;
+    }
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .hud-tile {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+    .hud-label { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .hud-val { font-size: 20px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      display: grid;
+      gap: 16px;
+      backdrop-filter: blur(8px);
+    }
+    .timer-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      transition: width 0.1s linear;
+    }
+    .q-prompt { font-size: clamp(18px, 2.6vw, 23px); color: #fff; font-weight: 700; line-height: 1.35; }
+    .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .opt-btn {
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 17, 0.88);
+      color: var(--text);
+      text-align: left;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: var(--blue); transform: translateY(-2px); }
+    .opt-btn.correct { border-color: #22c55e; background: rgba(34, 197, 94, 0.18); color: #dcfce7; }
+    .opt-btn.wrong { border-color: #ef4444; background: rgba(239, 68, 68, 0.18); color: #fee2e2; }
+    .brake-zone {
+      display: none;
+      text-align: center;
+      gap: 12px;
+      padding: 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(2, 132, 199, 0.12);
+    }
+    .brake-zone.armed {
+      border-color: #ef4444;
+      background: rgba(42, 8, 13, 0.82);
+    }
+    #brakeBtn {
+      padding: 18px 34px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      border-radius: 14px;
+      border: 2px solid var(--blue);
+      background: linear-gradient(120deg, #0284c7, #4f46e5);
+      color: #fff;
+      cursor: pointer;
+      width: 100%;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+    .brake-zone.armed #brakeBtn {
+      border-color: #ef4444;
+      background: linear-gradient(120deg, #dc2626, #991b1b);
+    }
+    .feedback { min-height: 22px; font-size: 14px; font-weight: 700; color: var(--blue); text-align: center; }
+    .summary-list { display: grid; gap: 10px; }
+    .missed-item {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.08);
+      font-size: 13px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .err-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="roadCanvas"></canvas>
+
+  <header class="navbar">
+    <div class="logo">
+      <span class="logo-icon">B</span>
+      BrakeLine
+      <span class="logo-accent" id="navTrack">Race</span>
+    </div>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="join.html">Join</a>
+      <a href="leaderboard.html" id="navBoard">Leaderboard</a>
+    </nav>
+  </header>
+
+  <main class="game-shell">
+    <div id="errBanner" class="err-banner"></div>
+
+    <div class="hud">
+      <div class="hud-tile">
+        <div class="hud-label">Player</div>
+        <div class="hud-val" id="hudPlayer">—</div>
+      </div>
+      <div class="hud-tile">
+        <div class="hud-label">Room</div>
+        <div class="hud-val" id="hudRoom">—</div>
+      </div>
+      <div class="hud-tile">
+        <div class="hud-label">Round</div>
+        <div class="hud-val" id="hudRound">1/5</div>
+      </div>
+      <div class="hud-tile">
+        <div class="hud-label">Score</div>
+        <div class="hud-val" id="hudScore">0</div>
+      </div>
+    </div>
+
+    <section id="playPanel" class="panel">
+      <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+      <div id="qPrompt" class="q-prompt">Loading question...</div>
+      <div id="optionsBox" class="options"></div>
+
+      <div id="brakeZone" class="brake-zone">
+        <div id="brakeHint" style="font-weight: 700; color: #fff;">WAIT FOR THE RED FLASH...</div>
+        <button id="brakeBtn" type="button">HOLD / TAP ON RED (SPACE)</button>
+      </div>
+
+      <div id="feedback" class="feedback"></div>
+    </section>
+
+    <section id="endPanel" class="panel" style="display: none; text-align: center;">
+      <div class="hero-badge" style="margin: 0 auto;">FINISH LINE</div>
+      <h1 id="finalTitle" style="color: #fff;">Race Complete!</h1>
+      <p id="finalStats" style="color: var(--muted);"></p>
+      <div id="missedBox" class="summary-list" style="text-align: left;"></div>
+      <div class="actions">
+        <a id="toBoardBtn" href="leaderboard.html" class="btn btn-primary">View Class Leaderboard</a>
+        <a href="join.html" class="btn btn-secondary">Race Again</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('error', (e) => {
+      const b = document.getElementById('errBanner');
+      if (b) { b.style.display = 'block'; b.textContent = `Error: ${e.message || 'Unexpected error.'}`; }
+    });
+
+    // ---- Road Canvas Animation ----
+    const canvas = document.getElementById('roadCanvas');
+    const ctx = canvas.getContext('2d');
+    let roadOffset = 0;
+    let barrierArmed = false;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawRoad() {
+      const w = canvas.width, h = canvas.height;
+      const horizonY = h * 0.36;
+      const flash = barrierArmed && Math.floor(Date.now() / 110) % 2 === 0;
+
+      ctx.fillStyle = barrierArmed ? (flash ? '#2a080d' : '#12050a') : '#050811';
+      ctx.fillRect(0, 0, w, h);
+
+      // Road trapezoid
+      ctx.fillStyle = '#0b1224';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.42, horizonY);
+      ctx.lineTo(w * 0.58, horizonY);
+      ctx.lineTo(w * 1.05, h);
+      ctx.lineTo(-w * 0.05, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Barrier / edge glow
+      ctx.strokeStyle = barrierArmed ? '#ef4444' : '#0284c7';
+      ctx.lineWidth = barrierArmed ? 6 : 3;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.42, horizonY);
+      ctx.lineTo(-w * 0.05, h);
+      ctx.moveTo(w * 0.58, horizonY);
+      ctx.lineTo(w * 1.05, h);
+      ctx.stroke();
+
+      // Moving lane dashes
+      roadOffset = (roadOffset + (barrierArmed ? 0.025 : 0.015)) % 1;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 10; i++) {
+        const t1 = ((i / 10) + roadOffset) % 1;
+        const t2 = Math.min(1, t1 + 0.045);
+        const y1 = horizonY + Math.pow(t1, 2.2) * (h - horizonY);
+        const y2 = horizonY + Math.pow(t2, 2.2) * (h - horizonY);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, y1);
+        ctx.lineTo(w * 0.5, y2);
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(drawRoad);
+    }
+    requestAnimationFrame(drawRoad);
+
+    // ---- Session Params ----
+    const params = new URLSearchParams(window.location.search);
+    const player = (params.get('player') || localStorage.getItem('brakeline_last_player') || 'Racer').trim();
+    const room = (params.get('room') || 'SOLO').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'SOLO';
+    const track = params.get('track') || 'Algebra 1';
+
+    document.getElementById('hudPlayer').textContent = player;
+    document.getElementById('hudRoom').textContent = room;
+    document.getElementById('navTrack').textContent = track;
+    document.getElementById('navBoard').href = `leaderboard.html?room=${encodeURIComponent(room)}`;
+    document.getElementById('toBoardBtn').href = `leaderboard.html?room=${encodeURIComponent(room)}`;
+
+    // ---- Default Question Bank ----
+    const STANDARD_BANK = [
+      { id: 'alg1-1', track: 'Algebra 1', prompt: 'If f(x) = 3x - 2, what is f(5)?', options: ['11', '13', '15', '17'], answer: 1 },
+      { id: 'alg1-2', track: 'Algebra 1', prompt: 'Solve for x: 2x + 6 = 18', options: ['4', '6', '8', '12'], answer: 1 },
+      { id: 'alg2-1', track: 'Algebra 2', prompt: 'What is the value of i^2?', options: ['1', '-1', 'i', '-i'], answer: 1 },
+      { id: 'geo-1', track: 'Geometry', prompt: 'The interior angles of a triangle always sum to:', options: ['90°', '180°', '270°', '360°'], answer: 1 },
+      { id: 'phys-1', track: 'Physics', prompt: 'Which quantity is a vector?', options: ['Speed', 'Mass', 'Velocity', 'Time'], answer: 2 },
+      { id: 'chem-1', track: 'Chemistry', prompt: 'Which subatomic particle has a negative charge?', options: ['Proton', 'Neutron', 'Electron', 'Nucleus'], answer: 2 },
+      { id: 'bio-1', track: 'Biology', prompt: 'Which organelle is the main site of cellular respiration?', options: ['Ribosome', 'Mitochondrion', 'Chloroplast', 'Vacuole'], answer: 1 },
+      { id: 'hist-1', track: 'Global History', prompt: 'Which invention helped spread ideas rapidly during the Renaissance?', options: ['Steam engine', 'Printing press', 'Telegraph', 'Compass'], answer: 1 },
+      { id: 'us-1', track: 'U.S. History', prompt: 'Which branch of government interprets laws?', options: ['Executive', 'Legislative', 'Judicial', 'Cabinet'], answer: 2 },
+      { id: 'ela-1', track: 'English (ELA)', prompt: 'A comparison using "like" or "as" is called a:', options: ['Metaphor', 'Simile', 'Alliteration', 'Irony'], answer: 1 }
+    ];
+
+    function loadQuestions() {
+      let roomCfg = null;
+      try { roomCfg = JSON.parse(localStorage.getItem(`brakeline_room_${room}`)); } catch {}
+
+      const custom = (roomCfg && Array.isArray(roomCfg.questions) ? roomCfg.questions : []).map((q, i) => ({
+        id: `custom-${room}-${i}`,
+        track,
+        prompt: q.prompt,
+        options: q.options,
+        answer: Number(q.answer) || 0
+      }));
+
+      let pool = custom.length > 0 ? custom : STANDARD_BANK.filter(q => q.track === track);
+      if (pool.length < 5) {
+        const extras = STANDARD_BANK.filter(q => !pool.some(p => p.id === q.id));
+        pool = pool.concat(extras);
+      }
+
+      const targetCount = roomCfg && roomCfg.count ? Math.min(pool.length, Number(roomCfg.count)) : Math.min(5, pool.length);
+
+      // Anti-repeat rotation per room
+      const seenKey = `brakeline_seen_${room}`;
+      let seen = [];
+      try { seen = JSON.parse(localStorage.getItem(seenKey)) || []; } catch {}
+      let unseen = pool.filter(q => !seen.includes(q.id));
+      if (unseen.length < targetCount) {
+        seen = [];
+        unseen = [...pool];
+      }
+
+      const picked = unseen.slice(0, targetCount);
+      localStorage.setItem(seenKey, JSON.stringify([...seen, ...picked.map(q => q.id)]));
+      return picked;
+    }
+
+    const questions = loadQuestions();
+    let idx = 0;
+    let score = 0;
+    let correctCount = 0;
+    let missed = [];
+    let phase = 'question'; // 'question' | 'waiting-red' | 'armed' | 'locked'
+    let roundTimer = null;
+    let armTimeout = null;
+    let armedAt = 0;
+    const ROUND_MS = 18000;
+
+    const qPrompt = document.getElementById('qPrompt');
+    const optionsBox = document.getElementById('optionsBox');
+    const timerFill = document.getElementById('timerFill');
+    const brakeZone = document.getElementById('brakeZone');
+    const brakeHint = document.getElementById('brakeHint');
+    const brakeBtn = document.getElementById('brakeBtn');
+    const feedback = document.getElementById('feedback');
+
+    function updateHud() {
+      document.getElementById('hudRound').textContent = `${Math.min(idx + 1, questions.length)}/${questions.length}`;
+      document.getElementById('hudScore').textContent = String(score);
+    }
+
+    function startRound() {
+      if (idx >= questions.length) return finishRace();
+      clearInterval(roundTimer);
+      clearTimeout(armTimeout);
+      barrierArmed = false;
+      phase = 'question';
+
+      brakeZone.style.display = 'none';
+      brakeZone.classList.remove('armed');
+      feedback.textContent = '';
+      updateHud();
+
+      const q = questions[idx];
+      qPrompt.textContent = q.prompt;
+      optionsBox.innerHTML = '';
+
+      q.options.forEach((opt, optIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opt-btn';
+        btn.textContent = opt;
+        btn.onclick = () => selectAnswer(optIdx, btn);
+        optionsBox.appendChild(btn);
+      });
+
+      const started = Date.now();
+      timerFill.style.width = '100%';
+      roundTimer = setInterval(() => {
+        const pct = Math.max(0, 1 - (Date.now() - started) / ROUND_MS);
+        timerFill.style.width = `${pct * 100}%`;
+        if (pct <= 0) {
+          clearInterval(roundTimer);
+          handleWrong('Time out! +0 pts — brake test skipped.');
+        }
+      }, 100);
+    }
+
+    function disableOptions() {
+      optionsBox.querySelectorAll('button').forEach(b => b.disabled = true);
+    }
+
+    function selectAnswer(optIdx, clickedBtn) {
+      if (phase !== 'question') return;
+      clearInterval(roundTimer);
+      disableOptions();
+
+      const q = questions[idx];
+      const buttons = optionsBox.querySelectorAll('button');
+      if (optIdx === q.answer) {
+        clickedBtn.classList.add('correct');
+        correctCount++;
+        score += 100;
+        updateHud();
+        feedback.textContent = 'Correct! +100 base points. Get ready for the red flash!';
+        startBrakeTest();
+      } else {
+        clickedBtn.classList.add('wrong');
+        if (buttons[q.answer]) buttons[q.answer].classList.add('correct');
+        handleWrong('Wrong answer! +0 pts — brake test skipped.');
+      }
+    }
+
+    function handleWrong(msg) {
+      phase = 'locked';
+      disableOptions();
+      const q = questions[idx];
+      missed.push({ prompt: q.prompt, correct: q.options[q.answer] });
+      feedback.textContent = msg;
+      setTimeout(() => { idx++; startRound(); }, 1300);
+    }
+
+    function startBrakeTest() {
+      phase = 'waiting-red';
+      barrierArmed = false;
+      brakeZone.style.display = 'grid';
+      brakeZone.classList.remove('armed');
+      brakeHint.textContent = 'WAIT FOR THE RED FLASH...';
+      brakeBtn.textContent = 'WAIT... (SPACE)';
+
+      const delay = 1000 + Math.random() * 1900;
+      armTimeout = setTimeout(() => {
+        if (phase !== 'waiting-red') return;
+        phase = 'armed';
+        barrierArmed = true;
+        armedAt = performance.now();
+        brakeZone.classList.add('armed');
+        brakeHint.textContent = 'BRAKE NOW!';
+        brakeBtn.textContent = 'BRAKE! (SPACE)';
+      }, delay);
+    }
+
+    function triggerBrake() {
+      if (phase === 'waiting-red') {
+        clearTimeout(armTimeout);
+        phase = 'locked';
+        barrierArmed = false;
+        feedback.textContent = 'Too early! +0 extra bonus (kept your +100).';
+        setTimeout(() => { idx++; startRound(); }, 1100);
+      } else if (phase === 'armed') {
+        phase = 'locked';
+        barrierArmed = false;
+        const ms = performance.now() - armedAt;
+        // Integer reaction bonus from 10 (late floor) to 75 (fast ceiling)
+        const rawBonus = Math.round(75 - ((ms - 120) / 880) * 65);
+        const bonus = Math.min(75, Math.max(10, rawBonus));
+        score += bonus;
+        updateHud();
+        feedback.textContent = `BRAKED in ${Math.round(ms)}ms! +${bonus} reaction bonus!`;
+        setTimeout(() => { idx++; startRound(); }, 1100);
+      }
+    }
+
+    brakeBtn.addEventListener('click', triggerBrake);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && (phase === 'waiting-red' || phase === 'armed')) {
+        e.preventDefault();
+        triggerBrake();
+      }
+    });
+
+    function finishRace() {
+      barrierArmed = false;
+      document.getElementById('playPanel').style.display = 'none';
+      document.getElementById('endPanel').style.display = 'grid';
+      document.getElementById('finalStats').textContent =
+        `${player} finished ${questions.length} rounds in room ${room} with ${score} points (${correctCount}/${questions.length} correct).`;
+
+      const missedBox = document.getElementById('missedBox');
+      missedBox.innerHTML = '';
+      if (missed.length > 0) {
+        const h = document.createElement('h3');
+        h.style.color = '#fff';
+        h.textContent = 'Missed Questions Review';
+        missedBox.appendChild(h);
+        missed.forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'missed-item';
+          div.innerHTML = `<strong>${escapeHtml(m.prompt)}</strong><div style="color: var(--muted);">Answer: ${escapeHtml(m.correct)}</div>`;
+          missedBox.appendChild(div);
+        });
+      }
+
+      // Save result to per-room leaderboard
+      const lbKey = `brakeline_lb_${room}`;
+      let board = [];
+      try { board = JSON.parse(localStorage.getItem(lbKey)) || []; } catch {}
+      board.push({
+        player,
+        score,
+        correct: correctCount,
+        total: questions.length,
+        track,
+        timestamp: Date.now()
+      });
+      board.sort((a, b) => b.score - a.score);
+      localStorage.setItem(lbKey, JSON.stringify(board.slice(0, 50)));
+
+      // Save missed telemetry per room
+      const missKey = `brakeline_missed_${room}`;
+      let missMap = {};
+      try { missMap = JSON.parse(localStorage.getItem(missKey)) || {}; } catch {}
+      missed.forEach(m => {
+        missMap[m.prompt] = (missMap[m.prompt] || 0) + 1;
+      });
+      localStorage.setItem(missKey, JSON.stringify(missMap));
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    startRound();
+  </script>
+</body>
+</html>
+          
