@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrakeLine | Teacher Host Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .studio { max-width: 1040px; margin: 0 auto; padding: 48px 20px 90px; display: grid; gap: 22px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 24px; }
+    .panel h1, .panel h2 { color: #fff; margin-bottom: 10px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 14px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: rgba(5, 8, 17, 0.85); color: var(--text);
+      font-family: inherit; font-size: 14px;
+    }
+    textarea { min-height: 150px; resize: vertical; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    button.btn { cursor: pointer; }
+    .room-box { margin-top: 14px; padding: 14px; border-radius: 12px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08); display: none; gap: 10px; }
+    .q-list { display: grid; gap: 10px; margin-top: 14px; }
+    .q-item { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(5, 8, 17, 0.65); display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+    .q-item button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #fda4af; cursor: pointer; }
+    .status { margin-top: 10px; font-size: 13px; color: var(--blue); min-height: 18px; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo">
+      <span class="logo-icon">B</span>
+      BrakeLine
+      <span class="logo-accent">Host</span>
+    </div>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="join.html">Join Game</a>
+      <a href="teacher.html">For Teachers</a>
+    </nav>
+  </header>
+
+  <main class="studio">
+    <section class="panel">
+      <div class="hero-badge">TEACHER HOST STUDIO</div>
+      <h1>Create an Independent Classroom Room</h1>
+      <p class="muted">Each room stores its own question set and code under a namespaced key so classes don't collide.</p>
+
+      <div class="grid-2">
+        <label>
+          Room Code
+          <input id="roomCode" type="text" maxlength="12" placeholder="e.g. SAHA-ALG2">
+        </label>
+        <label>
+          Regents Track
+          <select id="trackSelect">
+            <option>Algebra 1</option>
+            <option>Geometry</option>
+            <option>Algebra 2</option>
+            <option>Physics</option>
+            <option>Chemistry</option>
+            <option>Biology</option>
+            <option>Global History</option>
+            <option>U.S. History</option>
+            <option>Economics</option>
+            <option>Government</option>
+            <option>English (ELA)</option>
+          </select>
+        </label>
+        <label>
+          Question Count (5–45)
+          <input id="qCount" type="number" min="5" max="45" value="10">
+        </label>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-secondary" id="genCodeBtn" type="button">Generate Code</button>
+        <button class="btn btn-primary" id="saveRoomBtn" type="button">Save &amp; Generate Join Link</button>
+      </div>
+
+      <div class="room-box" id="roomBox">
+        <div><strong>Student Join Link:</strong> <span id="joinLinkText"></span></div>
+        <div class="actions" style="margin-top: 4px;">
+          <button class="btn btn-secondary" id="copyLinkBtn" type="button">Copy Link</button>
+          <a class="btn btn-primary" id="openBoardBtn" href="leaderboard.html">Open Leaderboard</a>
+        </div>
+      </div>
+      <div class="status" id="statusMsg"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Add or Import Questions (JSON array or pipe lines)</h2>
+      <p class="muted">Pipe format per line: <code>Question | Opt A | Opt B | Opt C | Opt D | CorrectIndex(0-3)</code></p>
+      <textarea id="rawQuestions" placeholder='What is f(2) if f(x) = 3x + 1? | 5 | 6 | 7 | 8 | 2'></textarea>
+      <div class="actions">
+        <button class="btn btn-primary" id="importBtn" type="button">Extract &amp; Add to Room</button>
+        <button class="btn btn-secondary" id="clearQBtn" type="button">Clear Room Questions</button>
+      </div>
+      <div class="q-list" id="qList"></div>
+    </section>
+  </main>
+
+  <script>
+    const roomInput = document.getElementById('roomCode');
+    const trackSelect = document.getElementById('trackSelect');
+    const qCountInput = document.getElementById('qCount');
+    const rawQuestions = document.getElementById('rawQuestions');
+    const qList = document.getElementById('qList');
+    const statusMsg = document.getElementById('statusMsg');
+    const roomBox = document.getElementById('roomBox');
+    const joinLinkText = document.getElementById('joinLinkText');
+    const openBoardBtn = document.getElementById('openBoardBtn');
+
+    function normCode() {
+      const val = (roomInput.value || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      roomInput.value = val;
+      return val;
+    }
+
+    function storageKey(code) {
+      return `brakeline_room_${code}`;
+    }
+
+    function loadRoom(code) {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey(code))) || { questions: [], count: 10, track: 'Algebra 1' };
+      } catch {
+        return { questions: [], count: 10, track: 'Algebra 1' };
+      }
+    }
+
+    function saveRoom(code, data) {
+      localStorage.setItem(storageKey(code), JSON.stringify(data));
+    }
+
+    function renderQuestions() {
+      const code = normCode();
+      qList.innerHTML = '';
+      if (!code) return;
+      const room = loadRoom(code);
+      trackSelect.value = room.track || 'Algebra 1';
+      qCountInput.value = room.count || 10;
+
+      room.questions.forEach((q, idx) => {
+        const row = document.createElement('div');
+        row.className = 'q-item';
+        row.innerHTML = `<div><strong>Q${idx + 1}:</strong> ${escapeHtml(q.prompt)}<div class="muted">Answer: ${escapeHtml(q.options[q.answer] ?? '')}</div></div>`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = 'Delete';
+        del.onclick = () => {
+          room.questions.splice(idx, 1);
+          saveRoom(code, room);
+          renderQuestions();
+        };
+        row.appendChild(del);
+        qList.appendChild(row);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    document.getElementById('genCodeBtn').onclick = () => {
+      const part = Math.random().toString(36).slice(2, 6).toUpperCase();
+      roomInput.value = `BRK-${part}`;
+      renderQuestions();
+    };
+
+    document.getElementById('saveRoomBtn').onclick = () => {
+      const code = normCode();
+      if (!code) {
+        statusMsg.textContent = 'Enter or generate a room code first.';
+        return;
+      }
+      const room = loadRoom(code);
+      room.track = trackSelect.value;
+      room.count = Math.min(45, Math.max(5, Number(qCountInput.value) || 10));
+      saveRoom(code, room);
+
+      const url = new URL('join.html', window.location.href);
+      url.searchParams.set('room', code);
+      url.searchParams.set('track', room.track);
+      joinLinkText.textContent = url.toString();
+      openBoardBtn.href = `leaderboard.html?room=${encodeURIComponent(code)}`;
+      roomBox.style.display = 'grid';
+      statusMsg.textContent = `Saved room ${code} (${room.questions.length} custom questions).`;
+    };
+
+    document.getElementById('copyLinkBtn').onclick = async () => {
+      if (!joinLinkText.textContent) return;
+      await navigator.clipboard?.writeText(joinLinkText.textContent);
+      statusMsg.textContent = 'Join link copied.';
+    };
+
+    document.getElementById('importBtn').onclick = () => {
+      const code = normCode();
+      if (!code) {
+        statusMsg.textContent = 'Enter a room code before importing questions.';
+        return;
+      }
+      const text = rawQuestions.value.trim();
+      if (!text) return;
+
+      const room = loadRoom(code);
+      let added = 0;
+
+      if (text.startsWith('[')) {
+        const parsed = JSON.parse(text);
+        for (const item of parsed) {
+          if (item && item.prompt && Array.isArray(item.options)) {
+            room.questions.push({ prompt: item.prompt, options: item.options, answer: Number(item.answer) || 0 });
+            added++;
+          }
+        }
+      } else {
+        for (const line of text.split(/\r?\n/)) {
+          const parts = line.split('|').map(s => s.trim());
+          if (parts.length >= 6) {
+            room.questions.push({
+              prompt: parts[0],
+              options: parts.slice(1, 5),
+              answer: Math.min(3, Math.max(0, Number(parts[5]) || 0))
+            });
+            added++;
+          }
+        }
+      }
+
+      saveRoom(code, room);
+      rawQuestions.value = '';
+      renderQuestions();
+      statusMsg.textContent = `Added ${added} question(s) to room ${code}.`;
+    };
+
+    document.getElementById('clearQBtn').onclick = () => {
+      const code = normCode();
+      if (!code) return;
+      const room = loadRoom(code);
+      room.questions = [];
+      saveRoom(code, room);
+      renderQuestions();
+      statusMsg.textContent = `Cleared custom questions for ${code}.`;
+    };
+
+    roomInput.addEventListener('input', renderQuestions);
+  </script>
+</body>
+</html>
